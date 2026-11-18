@@ -38,8 +38,10 @@ All planned.
 
 ## Git
 - Branch: develop
+- Commit: f9fa9cd feat(phase-1): establish project foundation and authentication
 - Remote: none configured — need repository URL from user to push
-- Last commit: none yet
+- Working tree: clean
+- Last commit: f9fa9cd (local only, not yet pushed)
 
 ## Environment notes
 - System node 11.11.0 too old for Next.js; node 20.20.2 installed via nvm (must be sourced per shell).
