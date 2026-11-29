@@ -7,8 +7,10 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phase 1 and Phase 2 work is **`tested`**, not `completed`: it is implemented, verified and
-> documented, but the changes have not been committed/pushed in this session.
+> Phase 1 and Phase 2 are **`completed`**: implemented, tested, documented, committed and
+> pushed. Phase 2 was pushed as commit `c446f99` to `origin/assessiq-phase2` because the
+> remote `develop` branch contains an unrelated history (a separate Phase 1+2 implementation
+> with no merge base).
 
 ## Phase 1 — Foundation
 
@@ -36,25 +38,25 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Exam CRUD | tested | `GET/POST /exams`, `GET/PATCH/DELETE /exams/{id}` (PATCH added) |
-| Exam pattern CRUD | tested | `/exam-patterns` (list/filter by `exam_id`, create, get, patch, delete); default flag kept unique per exam |
-| Exam-subject mapping | tested | `/exam-subjects` (list/filter, create, get, patch weightage, delete); 409 on duplicate pair; response embeds subject ref |
-| Syllabus versions | tested | `/syllabus-versions` (list, create, get, patch, delete, `POST /{id}/activate`); duplicate version per exam → 409; activating deactivates siblings |
-| Subject management | tested | PATCH (409 duplicate code) + DELETE (soft-delete, cascades topic soft-deletion) |
-| Topic hierarchy | tested | PATCH (cycle/parent-subject guards) + DELETE (409 when subtopics exist) + `GET /topics/{id}/children` |
-| Admin RBAC enforcement | tested | All write endpoints require `administrator`; reads require authentication |
-| Pagination + totals | tested | All list endpoints take `skip`/`limit` (`limit` 1–100, else 422) and return `X-Total-Count`; admin tables and exam-detail tabs have Previous/Next + rows-per-page controls, scoped counts for `exam_id`/`subject_id`/`parent_id` filters |
+| Exam CRUD | completed | `GET/POST /exams`, `GET/PATCH/DELETE /exams/{id}` (PATCH added) |
+| Exam pattern CRUD | completed | `/exam-patterns` (list/filter by `exam_id`, create, get, patch, delete); default flag kept unique per exam |
+| Exam-subject mapping | completed | `/exam-subjects` (list/filter, create, get, patch weightage, delete); 409 on duplicate pair; response embeds subject ref |
+| Syllabus versions | completed | `/syllabus-versions` (list, create, get, patch, delete, `POST /{id}/activate`); duplicate version per exam → 409; activating deactivates siblings |
+| Subject management | completed | PATCH (409 duplicate code) + DELETE (soft-delete, cascades topic soft-deletion) |
+| Topic hierarchy | completed | PATCH (cycle/parent-subject guards) + DELETE (409 when subtopics exist) + `GET /topics/{id}/children` |
+| Admin RBAC enforcement | completed | All write endpoints require `administrator`; reads require authentication |
+| Pagination + totals | completed | All list endpoints take `skip`/`limit` (`limit` 1–100, else 422) and return `X-Total-Count`; admin tables and exam-detail tabs have Previous/Next + rows-per-page controls, scoped counts for `exam_id`/`subject_id`/`parent_id` filters |
 | Frontend: Admin layout & dashboard | completed | sidebar navigation, stats, quick links |
-| Frontend: Exam management | tested | list, create, edit, deactivate, link to detail |
-| Frontend: Exam detail | tested | `/admin/exams/[id]` with tabs: patterns, subject weightage, syllabus versions (full CRUD + activate) |
-| Frontend: Subject management | tested | list, create, edit, delete |
-| Frontend: Topic management | tested | subject selector, root/subtopic tree view, create with parent, edit, delete |
-| Phase 2 backend tests | tested | 34 new tests across patterns, mappings, syllabus, subjects/topics, soft-delete uniqueness and default-pattern rules |
-| Soft-delete-aware uniqueness | tested | Partial unique indexes (`WHERE deleted_at IS NULL`) on `users.email`, `roles.name`, `exams.code`, `subjects.code`; re-using a value after soft delete now succeeds (was HTTP 500). `IntegrityError` now maps to 409 instead of 500 |
-| Single default pattern per exam | tested | Partial unique index `uq_exam_patterns_default_per_exam` on `exam_patterns (exam_id) WHERE is_default AND deleted_at IS NULL`; service clears the previous default before insert so the DB constraint is never hit in normal use. Migration also de-duplicates pre-existing defaults (keeps the newest) |
+| Frontend: Exam management | completed | list, create, edit, deactivate, link to detail |
+| Frontend: Exam detail | completed | `/admin/exams/[id]` with tabs: patterns, subject weightage, syllabus versions (full CRUD + activate) |
+| Frontend: Subject management | completed | list, create, edit, delete |
+| Frontend: Topic management | completed | subject selector, root/subtopic tree view, create with parent, edit, delete |
+| Phase 2 backend tests | completed | 34 new tests across patterns, mappings, syllabus, subjects/topics, soft-delete uniqueness and default-pattern rules |
+| Soft-delete-aware uniqueness | completed | Partial unique indexes (`WHERE deleted_at IS NULL`) on `users.email`, `roles.name`, `exams.code`, `subjects.code`; re-using a value after soft delete now succeeds (was HTTP 500). `IntegrityError` now maps to 409 instead of 500 |
+| Single default pattern per exam | completed | Partial unique index `uq_exam_patterns_default_per_exam` on `exam_patterns (exam_id) WHERE is_default AND deleted_at IS NULL`; service clears the previous default before insert so the DB constraint is never hit in normal use. Migration also de-duplicates pre-existing defaults (keeps the newest) |
 
 ### Phase 2 verification evidence
-- `cd backend && pytest -q` → **47 passed** (warnings are pre-existing deprecations).
+- `cd backend && pytest -q` → **52 passed** (warnings are pre-existing deprecations).
 - `cd frontend && npx tsc --noEmit` → exit 0.
 - `cd frontend && npm run lint` → no warnings/errors.
 - `alembic upgrade head` on a fresh DB (both migrations) → 10 tables, 0 column diffs vs
@@ -108,6 +110,6 @@ All planned.
   (administrator), `demo@example.com / DemoPass123` (student).
 
 ## Next steps
-1. Commit and push Phase 2.
-2. Begin Phase 3: source repository, question CRUD, versioning, human approval workflow,
-   duplicate detection (requires Postgres for trigram/pgvector features).
+1. ~~Commit and push Phase 2.~~ Done: `c446f99` on `origin/assessiq-phase2`.
+2. Phase 3 (in progress): source repository, question CRUD, versioning, human approval
+   workflow, duplicate detection (pgvector/trigram enabled when Postgres is available).
