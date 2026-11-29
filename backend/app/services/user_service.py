@@ -25,6 +25,9 @@ class UserService:
     def list_users(self, skip: int = 0, limit: int = 100) -> List[User]:
         return self.users.get_multi(skip=skip, limit=limit)
 
+    def count_users(self) -> int:
+        return self.users.count()
+
     def update(self, user_id, user_in: UserUpdate) -> Optional[User]:
         user = self.users.get(user_id)
         if not user:

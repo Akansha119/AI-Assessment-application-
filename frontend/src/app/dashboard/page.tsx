@@ -4,12 +4,13 @@ export const dynamic = "force-dynamic";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, removeAccessToken } from "@/lib/api";
+import { apiFetch, removeAccessToken, isAdminUser, type SessionUser } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<{ email: string; display_alias?: string } | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -21,10 +22,7 @@ export default function DashboardPage() {
     }
     (async () => {
       try {
-        const data = await apiFetch<{ email: string; display_alias?: string; id: string; is_active: boolean; created_at: string }>(
-          "/api/v1/auth/me",
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        const data = await apiFetch<SessionUser>("/api/v1/auth/me");
         setUser(data);
       } catch {
         removeAccessToken();
@@ -55,9 +53,16 @@ export default function DashboardPage() {
             <h1 className="text-2xl font-bold">Dashboard</h1>
             <p className="text-muted-foreground">AssessIQ — competitive examination preparation</p>
           </div>
-          <Button onClick={() => { removeAccessToken(); router.push("/login"); router.refresh(); }}>
-            Sign out
-          </Button>
+          <div className="flex gap-2">
+            {isAdminUser(user) && (
+              <Button variant="outline" onClick={() => router.push("/admin")}>
+                Open admin
+              </Button>
+            )}
+            <Button onClick={() => { removeAccessToken(); router.push("/login"); router.refresh(); }}>
+              Sign out
+            </Button>
+          </div>
         </div>
 
         <Card>
@@ -66,6 +71,15 @@ export default function DashboardPage() {
             <CardDescription>Your preparation hub.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {isAdminUser(user) && (
+              <Link
+                href="/admin"
+                className="rounded-xl border bg-muted p-4 transition hover:border-primary/40"
+              >
+                <CardTitle className="text-sm">Admin console</CardTitle>
+                <CardDescription>Manage exams, subjects, topics, users.</CardDescription>
+              </Link>
+            )}
             <Card className="border-none bg-muted p-4">
               <CardTitle className="text-sm">Examinations</CardTitle>
               <CardDescription>Select an exam to begin.</CardDescription>

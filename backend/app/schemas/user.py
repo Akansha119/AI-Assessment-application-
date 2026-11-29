@@ -1,9 +1,9 @@
 """User schemas."""
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, Union
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 
 
 class UserBase(BaseModel):
@@ -30,3 +30,18 @@ class UserUpdate(BaseModel):
 
 class UserWithRoles(UserOut):
     roles: List[str] = []
+
+    @field_validator("roles", mode="before")
+    @classmethod
+    def _role_names(cls, value: object) -> List[str]:
+        if not value:
+            return []
+        names: List[str] = []
+        for item in value:  # type: ignore[union-attr]
+            if isinstance(item, str):
+                names.append(item)
+            else:
+                name = getattr(item, "name", None)
+                if name:
+                    names.append(str(name))
+        return names

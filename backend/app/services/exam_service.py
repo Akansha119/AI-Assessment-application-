@@ -31,6 +31,9 @@ class ExamService:
     def list_exams(self, skip: int = 0, limit: int = 100) -> List[Exam]:
         return self.exams.get_multi(skip=skip, limit=limit)
 
+    def count_exams(self) -> int:
+        return self.exams.count()
+
     def update(self, exam_id, exam_in: ExamUpdate) -> Optional[Exam]:
         exam = self.exams.get(exam_id)
         if not exam:

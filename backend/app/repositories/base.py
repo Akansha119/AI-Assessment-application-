@@ -36,6 +36,13 @@ class BaseRepository(Generic[ModelType]):
             .all()
         )
 
+    def count(self) -> int:
+        return (
+            self.db.query(self.model)
+            .filter(self.model.deleted_at.is_(None))
+            .count()
+        )
+
     def create(self, obj_in) -> ModelType:
         data = obj_in.model_dump() if hasattr(obj_in, "model_dump") else dict(obj_in)
         db_obj = self.model(**data)

@@ -1,7 +1,7 @@
 """Exam endpoints."""
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -20,12 +20,15 @@ def get_exam_service(db: Session = Depends(get_db)) -> ExamService:
 
 @router.get("", response_model=List[ExamOut])
 def list_exams(
-    skip: int = 0,
-    limit: int = 100,
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
     service: ExamService = Depends(get_exam_service),
     current_user: User = Depends(get_current_user),
 ):
-    return service.list_exams(skip=skip, limit=limit)
+    items = service.list_exams(skip=skip, limit=limit)
+    response.headers["X-Total-Count"] = str(service.count_exams())
+    return items
 
 
 @router.post("", response_model=ExamOut, status_code=status.HTTP_201_CREATED)

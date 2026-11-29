@@ -32,7 +32,13 @@ export default function LoginPage() {
       );
       setAccessToken(data.access_token);
       localStorage.setItem("assessiq_refresh_token", data.refresh_token);
-      router.push("/dashboard");
+      try {
+        const me = await apiFetch<{ roles?: string[] }>("/api/v1/auth/me");
+        const isAdmin = (me.roles || []).includes("administrator");
+        router.push(isAdmin ? "/admin" : "/dashboard");
+      } catch {
+        router.push("/dashboard");
+      }
       router.refresh();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -115,8 +121,8 @@ export default function LoginPage() {
         <CardFooter className="flex flex-col space-y-2">
             <p className="text-center text-sm text-muted-foreground">
               Need an account?{" "}
-              <Link asChild href="/register">
-                <a className="underline underline-offset-4">Create an account</a>
+              <Link href="/register" className="underline underline-offset-4">
+                Create an account
               </Link>
             </p>
         </CardFooter>

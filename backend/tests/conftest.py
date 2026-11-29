@@ -51,3 +51,57 @@ def client(db_session):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+def _user_with_role(db, email: str, role_name: str):
+    """Create a user carrying a single role and return bearer headers."""
+    from app.core.security import create_access_token
+    from app.models.role import Role
+    from app.models.user import User
+    from app.models.user_role import UserRole
+
+    role = db.query(Role).filter(Role.name == role_name).first()
+    assert role is not None, f"seeded role {role_name!r} missing"
+    user = User(email=email, password_hash="x", display_alias=email.split("@")[0])
+    db.add(user)
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id))
+    db.commit()
+    token = create_access_token(data={"sub": str(user.id)})
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def admin_auth(db_session):
+    """Bearer headers for a freshly created administrator."""
+    return _user_with_role(db_session, "phase2-admin@example.com", "administrator")
+
+
+@pytest.fixture
+def student_auth(db_session):
+    """Bearer headers for a freshly created student."""
+    return _user_with_role(db_session, "phase2-student@example.com", "student")
+
+
+@pytest.fixture
+def exam_id(client, admin_auth):
+    """An existing exam created through the API."""
+    resp = client.post(
+        "/api/v1/exams",
+        json={"code": "DSSSB", "name": "Delhi Subordinate Services"},
+        headers=admin_auth,
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
+@pytest.fixture
+def subject_id(client, admin_auth):
+    """An existing subject created through the API."""
+    resp = client.post(
+        "/api/v1/subjects",
+        json={"code": "CS", "name": "Computer Science"},
+        headers=admin_auth,
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]

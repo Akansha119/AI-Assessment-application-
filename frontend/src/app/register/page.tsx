@@ -94,8 +94,8 @@ export default function RegisterPage() {
         <CardFooter className="flex flex-col space-y-2">
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link asChild href="/login">
-              <a className="underline underline-offset-4">Sign in</a>
+            <Link href="/login" className="underline underline-offset-4">
+              Sign in
             </Link>
           </p>
         </CardFooter>

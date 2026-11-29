@@ -2,7 +2,7 @@
 import uuid
 from typing import List, Optional
 
-from sqlalchemy import ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import ForeignKey, Index, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, BaseModel
@@ -10,6 +10,16 @@ from app.models.base import Base, BaseModel
 
 class ExamPattern(Base, BaseModel):
     __tablename__ = "exam_patterns"
+    __table_args__ = (
+        # At most one live default pattern per exam, enforced by the database.
+        Index(
+            "uq_exam_patterns_default_per_exam",
+            "exam_id",
+            unique=True,
+            sqlite_where=text("is_default AND deleted_at IS NULL"),
+            postgresql_where=text("is_default AND deleted_at IS NULL"),
+        ),
+    )
 
     exam_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True

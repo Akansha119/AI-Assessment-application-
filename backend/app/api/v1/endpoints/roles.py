@@ -1,7 +1,7 @@
 """Role endpoints."""
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from uuid import UUID
 
@@ -21,10 +21,15 @@ def get_user_service(db: Session = Depends(get_db)) -> UserService:
 
 @router.get("", response_model=List[RoleOut])
 def list_roles(
+    response: Response,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
     service: UserService = Depends(get_user_service),
     current_user: User = Depends(require_roles("administrator")),
 ):
-    return service.roles.get_multi()
+    items = service.roles.get_multi(skip=skip, limit=limit)
+    response.headers["X-Total-Count"] = str(service.roles.count())
+    return items
 
 
 @router.post("", response_model=RoleOut, status_code=status.HTTP_201_CREATED)

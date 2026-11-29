@@ -2,7 +2,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.api.v1 import api_router
 from app.core.config import settings
@@ -31,7 +31,19 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Total-Count"],
     )
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_exception_handler(request: Request, exc: IntegrityError):
+        """Translate constraint violations into a client error instead of a 500."""
+        logger.warning("integrity_error", error=str(exc.orig))
+        message = str(exc.orig or exc).lower()
+        if "foreign key" in message:
+            detail = "Referenced record does not exist or is still in use"
+        else:
+            detail = "A record with the same unique value already exists"
+        return JSONResponse(status_code=409, content={"detail": detail})
 
     @app.exception_handler(SQLAlchemyError)
     async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):

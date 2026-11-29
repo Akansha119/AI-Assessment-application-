@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getAccessToken } from "@/lib/api";
+import { getAccessToken, fetchCurrentUser, isAdminUser } from "@/lib/api";
 
 export default function Home() {
   const [checked, setChecked] = useState(false);
@@ -13,11 +13,18 @@ export default function Home() {
   useEffect(() => {
     const token = getAccessToken();
     setChecked(true);
-    if (token) {
-      router.push("/dashboard");
-    } else {
+    if (!token) {
       router.push("/login");
+      return;
     }
+    (async () => {
+      try {
+        const me = await fetchCurrentUser();
+        router.push(isAdminUser(me) ? "/admin" : "/dashboard");
+      } catch {
+        router.push("/dashboard");
+      }
+    })();
   }, [router]);
 
   if (!checked) {

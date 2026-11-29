@@ -4,52 +4,110 @@
 - `planned` — not started
 - `in_progress` — actively being implemented
 - `implemented` — code written, not yet verified
-- `tested` — tests pass
+- `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
+
+> Phase 1 and Phase 2 work is **`tested`**, not `completed`: it is implemented, verified and
+> documented, but the changes have not been committed/pushed in this session.
 
 ## Phase 1 — Foundation
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Repository & git init | completed | /home/tarun/assessiq, branch develop |
+| Repository & git init | completed | `/home/tarun/assessiq`, branch `develop` |
 | PRD.md | completed | docs/PRD.md |
 | ARCHITECTURE.md | completed | docs/ARCHITECTURE.md |
 | DATABASE_DESIGN.md | completed | docs/DATABASE_DESIGN.md |
 | API_SPECIFICATION.md | completed | docs/API_SPECIFICATION.md |
 | IMPLEMENTATION_ROADMAP.md | completed | docs/IMPLEMENTATION_ROADMAP.md |
 | README.md | completed | |
-| .env.example / .gitignore / docker-compose.yml | completed | |
-| Next.js frontend init | completed | App Router, TS strict, Tailwind, shadcn-like UI (button/input/label/card/link), TanStack Query provider, auth pages (login/register/dashboard) connected to /api/v1/auth. tsc --noEmit clean. next build compilation passes; static-generation worker OOM-killed in this memory-constrained WSL env (documented limitation; builds in Docker/CI). |
-| FastAPI backend init | completed | app/ with api, core, models, schemas, repositories, services, ai, analytics, tasks, permissions |
+| .env.example / .gitignore / docker-compose.yml | completed | compose not runnable in this WSL env (no Docker) |
+| Next.js frontend init | completed | App Router, TS strict, Tailwind, shadcn-style UI, auth pages |
+| FastAPI backend init | completed | api/core/models/schemas/repositories/services + empty ai/analytics/tasks |
 | requirements.txt (pinned) | completed | backend/requirements.txt |
-| PostgreSQL + SQLAlchemy 2.0 + Alembic | completed | alembic.ini + migrations/env.py; ORM validated on SQLite (no local Postgres/Docker) |
-| Identity models (users, roles, user_roles, user_exams) | completed | tested |
-| Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | completed | tested |
-| Authentication (JWT access + refresh, Argon2) + RBAC | completed | tested |
-| Migrations run | pending | no local Postgres/Docker; alembic configured, will run in Docker/CI |
-| Auth/RBAC API tests pass | completed | 13 passed (tests/test_auth.py, test_exams.py, test_rbac.py) |
-| Lint/typecheck | pending | ESLint/tsc (frontend), ruff/flake8 not yet added |
+| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Three migrations: `100d7c8da84a_initial_schema.py`, `4f2a9c7d1b6e_soft_delete_aware_unique_indexes.py`, `8c1d5b7e2f90_exam_pattern_single_default.py`, all verified by upgrading a fresh SQLite DB from scratch; dev DB at head, `alembic check` clean. Local dev DB is SQLite (`backend/assessiq.db`); Postgres not installed in this environment |
+| Identity models (users, roles, user_roles, user_exams) | tested | |
+| Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
+| Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
+| Backend test suite | tested | `pytest`: **52 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination) |
+| Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
-All planned (admin CRUD UI pending).
 
-## Phases 3–8
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Exam CRUD | tested | `GET/POST /exams`, `GET/PATCH/DELETE /exams/{id}` (PATCH added) |
+| Exam pattern CRUD | tested | `/exam-patterns` (list/filter by `exam_id`, create, get, patch, delete); default flag kept unique per exam |
+| Exam-subject mapping | tested | `/exam-subjects` (list/filter, create, get, patch weightage, delete); 409 on duplicate pair; response embeds subject ref |
+| Syllabus versions | tested | `/syllabus-versions` (list, create, get, patch, delete, `POST /{id}/activate`); duplicate version per exam → 409; activating deactivates siblings |
+| Subject management | tested | PATCH (409 duplicate code) + DELETE (soft-delete, cascades topic soft-deletion) |
+| Topic hierarchy | tested | PATCH (cycle/parent-subject guards) + DELETE (409 when subtopics exist) + `GET /topics/{id}/children` |
+| Admin RBAC enforcement | tested | All write endpoints require `administrator`; reads require authentication |
+| Pagination + totals | tested | All list endpoints take `skip`/`limit` (`limit` 1–100, else 422) and return `X-Total-Count`; admin tables and exam-detail tabs have Previous/Next + rows-per-page controls, scoped counts for `exam_id`/`subject_id`/`parent_id` filters |
+| Frontend: Admin layout & dashboard | completed | sidebar navigation, stats, quick links |
+| Frontend: Exam management | tested | list, create, edit, deactivate, link to detail |
+| Frontend: Exam detail | tested | `/admin/exams/[id]` with tabs: patterns, subject weightage, syllabus versions (full CRUD + activate) |
+| Frontend: Subject management | tested | list, create, edit, delete |
+| Frontend: Topic management | tested | subject selector, root/subtopic tree view, create with parent, edit, delete |
+| Phase 2 backend tests | tested | 34 new tests across patterns, mappings, syllabus, subjects/topics, soft-delete uniqueness and default-pattern rules |
+| Soft-delete-aware uniqueness | tested | Partial unique indexes (`WHERE deleted_at IS NULL`) on `users.email`, `roles.name`, `exams.code`, `subjects.code`; re-using a value after soft delete now succeeds (was HTTP 500). `IntegrityError` now maps to 409 instead of 500 |
+| Single default pattern per exam | tested | Partial unique index `uq_exam_patterns_default_per_exam` on `exam_patterns (exam_id) WHERE is_default AND deleted_at IS NULL`; service clears the previous default before insert so the DB constraint is never hit in normal use. Migration also de-duplicates pre-existing defaults (keeps the newest) |
+
+### Phase 2 verification evidence
+- `cd backend && pytest -q` → **47 passed** (warnings are pre-existing deprecations).
+- `cd frontend && npx tsc --noEmit` → exit 0.
+- `cd frontend && npm run lint` → no warnings/errors.
+- `alembic upgrade head` on a fresh DB (both migrations) → 10 tables, 0 column diffs vs
+  `Base.metadata`; `alembic check` clean on both fresh and dev DBs.
+- Soft-delete reuse verified on a **migration-created** DB: create → delete → re-create with the
+  same subject/exam code returns 201; duplicate live codes still return 409. Confirmed live on
+  the dev server as well (204 delete → 201 recreate → 409 duplicate).
+- Default-pattern rule verified: (a) API path — creating a second default unsets the first and
+  returns 201 (confirmed live on the dev server); (b) DB path — with the service check
+  monkeypatched out, a second default is rejected with 409; (c) data migration — a DB with two
+  existing defaults is de-duplicated to the newest one during `upgrade head`.
+- 28-check end-to-end API smoke script against a **migration-created** DB (login, pattern
+  defaults, duplicate mapping/syllabus conflicts, RBAC 403s, activate-syllabus switching,
+  topic cycle/children guards, full cleanup) → 28/28 passed.
+- Admin pages `/admin/exams`, `/admin/subjects`, `/admin/topics`, `/admin/exams/[id]` compile and
+  return 200 from the dev server.
+- Pagination verified live: `GET /exams?limit=2` → 1 item with `X-Total-Count: 1` and
+  `Access-Control-Expose-Headers: X-Total-Count`; `GET /subjects?skip=1&limit=1` → 1 item,
+  `X-Total-Count: 2`; `GET /users?limit=500` → 422.
+
+### Known Phase 2 limitations
+- `difficulty_distribution` is free-form text, not structured JSON.
+- Topic parent dropdown lists only root topics from the current page (pagination trade-off).
+- Dashboard "active" hints are computed from the first 100 rows; the headline totals use
+  `X-Total-Count`.
+- Exam list endpoint returns all exams to any authenticated user (no active-only filtering).
+- No automated browser E2E yet (Playwright not installed; no Chromium in this environment).
+- Subject/topic deletion is soft-delete; no restore/undelete UI. (Soft-deleted rows no longer
+  block re-using their unique values.)
+- Syllabus versions store `effective_from` as a string, not a date column.
+
+## Phase 3 — Question Bank
+All planned.
+
+## Phases 4–8
 All planned.
 
 ## Git
-- Branch: develop
-- Commit: f9fa9cd feat(phase-1): establish project foundation and authentication
-- Remote: none configured — need repository URL from user to push
-- Working tree: clean
-- Last commit: f9fa9cd (local only, not yet pushed)
+- Branch: `develop`
+- Remote: `origin` https://github.com/Akansha119/AI-Assessment-application-.git
+- Working tree: **dirty** (Phase 2 changes uncommitted as of this update)
+- Phase 1 commit: `f9fa9cd`; docs commit: `e848968`
 
 ## Environment notes
-- System node 11.11.0 too old for Next.js; node 20.20.2 installed via nvm (must be sourced per shell).
-- Docker not installed in this WSL env; docker-compose.yml authored but cannot be run locally.
-- No sudo; PostgreSQL not installed locally; backend verified against SQLite in tests. Production targets PostgreSQL per DATABASE_DESIGN.md.
+- Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
+- Docker is not available in this WSL distro; PostgreSQL is not installed. Dev DB is SQLite at
+  `backend/assessiq.db`; tests use a throwaway SQLite file. Production target remains PostgreSQL
+  (compose file uses `pgvector/pgvector:pg16`).
+- Dev servers: `backend/.run/start-backend.sh` (port 8000), `.run/start-frontend.sh` (port 3000).
+- Seeded dev users (`backend/scripts_seed_users.py`): `admin@example.com / AdminPass123`
+  (administrator), `demo@example.com / DemoPass123` (student).
 
-## Next steps (upon confirmation)
-1. Initialize Next.js frontend skeleton (App Router, TS, Tailwind, shadcn/ui).
-2. Add .env.example frontend vars; connect a login page to /api/v1/auth/login.
-3. Run lint/typecheck/build validation.
-4. Commit Phase 1 and push to GitHub (need remote URL).
+## Next steps
+1. Commit and push Phase 2.
+2. Begin Phase 3: source repository, question CRUD, versioning, human approval workflow,
+   duplicate detection (requires Postgres for trigram/pgvector features).

@@ -2,8 +2,28 @@
 
 Base path: `/api/v1`  
 Auth: Bearer JWT (access token) + refresh token rotation.  
-Content-Type: `application/json`.  
-Standard envelope: `{ "data": ..., "meta": {...}, "error": null }` or `{ "data": null, "meta": null, "error": {...} }`.
+Content-Type: `application/json`.
+
+**Implemented response format (current):** resource objects are returned directly (or arrays of
+them). Errors use FastAPI's standard `{ "detail": "<message>" }` shape with the appropriate
+status code (400/401/403/404/409/422). The `{ data, meta, error }` envelope described in early
+planning is **not** implemented yet; it is deferred and would be a breaking change, so it will
+only be introduced together with an API version bump or a documented migration.
+
+**Pagination:** every list endpoint accepts `skip` (default `0`, must be `>= 0`) and `limit`
+(default `100`, must be `1..100`; larger values are rejected with `422`). Response bodies stay
+plain arrays; the total number of rows matching the filters is returned in the
+`X-Total-Count` response header (exposed to browsers through
+`Access-Control-Expose-Headers`). Counts are scoped to the same filters as the items
+(e.g. `exam_id`, `subject_id`, `parent_id`, `include_inactive`).
+
+```
+GET /api/v1/exams?skip=25&limit=25
+HTTP/1.1 200 OK
+X-Total-Count: 137
+
+[ ...25 exams... ]
+```
 
 ## 1. Auth — `/api/v1/auth`
 
@@ -44,13 +64,27 @@ Standard envelope: `{ "data": ..., "meta": {...}, "error": null }` or `{ "data":
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/exams` | List exams (public: active only; admin: all) |
+| GET | `/exams` | List exams (authenticated) |
 | POST | `/exams` | Create exam | Admin |
 | GET | `/exams/{id}` | Get exam |
-| PATCH | `/exams/{id}` | Update exam | Admin |
-| DELETE | `/exams/{id}` | Delete/retire exam | Admin |
-| GET | `/exams/{id}/patterns` | List exam patterns |
-| POST | `/exams/{id}/patterns` | Create/update pattern | Admin |
+| PATCH | `/exams/{id}` | Update exam (name/description/active) | Admin |
+| DELETE | `/exams/{id}` | Soft-delete exam | Admin |
+
+## 4a. Exam Patterns — `/api/v1/exam-patterns`
+
+| Method | Endpoint | Access |
+|--------|----------|--------|
+| GET | `/exam-patterns?exam_id=` | List patterns (all if `exam_id` omitted) |
+| POST | `/exam-patterns` | Create pattern (404 unknown exam) | Admin |
+| GET | `/exam-patterns/{id}` | Get pattern |
+| PATCH | `/exam-patterns/{id}` | Update pattern | Admin |
+| DELETE | `/exam-patterns/{id}` | Soft-delete pattern | Admin |
+
+Notes: at most one pattern per exam may be the default. Setting `is_default: true` clears the
+flag on other live patterns of the same exam; the rule is also enforced by a partial unique
+index, so a conflicting write returns 409 rather than creating two defaults.
+`marks_per_correct`, `negative_marking_penalty`, `total_questions`, `duration_minutes` are
+optional. `difficulty_distribution` is free-form text for now.
 
 ## 5. Subjects — `/api/v1/subjects`
 
@@ -59,36 +93,42 @@ Standard envelope: `{ "data": ..., "meta": {...}, "error": null }` or `{ "data":
 | GET | `/subjects` | List subjects |
 | POST | `/subjects` | Create subject | Admin |
 | GET | `/subjects/{id}` | Get subject |
-| PATCH | `/subjects/{id}` | Update subject | Admin |
-| DELETE | `/subjects/{id}` | Delete subject | Admin |
+| PATCH | `/subjects/{id}` | Update subject (409 duplicate code) | Admin |
+| DELETE | `/subjects/{id}` | Soft-delete subject; cascades topic soft-deletion | Admin |
 
 ## 6. Exam-Subjects — `/api/v1/exam-subjects`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/exam-subjects` | List mappings (filter by exam/subject) |
-| POST | `/exam-subjects` | Map subject to exam | Admin |
+| GET | `/exam-subjects?exam_id=` | List mappings (all if `exam_id` omitted) |
+| POST | `/exam-subjects` | Map subject to exam (404 unknown exam/subject, 409 duplicate) | Admin |
+| GET | `/exam-subjects/{id}` | Get mapping |
+| PATCH | `/exam-subjects/{id}` | Update weightage | Admin |
 | DELETE | `/exam-subjects/{id}` | Unmap | Admin |
+
+Mapping responses embed a `subject: {id, code, name}` reference.
 
 ## 7. Topics — `/api/v1/topics`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/topics` | List topics (filter by subject, parent) |
-| POST | `/topics` | Create topic | Admin |
+| GET | `/topics?subject_id=&parent_id=` | List topics (roots when `parent_id` omitted) |
+| POST | `/topics` | Create topic/subtopic (404 unknown/mismatched parent) | Admin |
 | GET | `/topics/{id}` | Get topic |
-| PATCH | `/topics/{id}` | Update topic | Admin |
-| DELETE | `/topics/{id}` | Delete topic | Admin |
+| PATCH | `/topics/{id}` | Update topic (409 on cycle, 404 unknown parent) | Admin |
+| DELETE | `/topics/{id}` | Delete topic (409 if it still has subtopics) | Admin |
 | GET | `/topics/{id}/children` | List subtopics |
 
 ## 8. Syllabus Versions — `/api/v1/syllabus-versions`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/syllabus-versions` | List |
-| POST | `/syllabus-versions` | Create | Admin |
+| GET | `/syllabus-versions?exam_id=&include_inactive=` | List |
+| POST | `/syllabus-versions` | Create (404 unknown exam, 409 duplicate version per exam) | Admin |
 | GET | `/syllabus-versions/{id}` | Get |
 | PATCH | `/syllabus-versions/{id}` | Update | Admin |
+| POST | `/syllabus-versions/{id}/activate` | Activate; deactivates siblings of the same exam | Admin |
+| DELETE | `/syllabus-versions/{id}` | Soft-delete | Admin |
 
 ## 9. Sources — `/api/v1/sources`
 
@@ -199,18 +239,30 @@ Student-facing endpoints EXCLUDE correct answers and explanations before submiss
 
 ## 19. Error Response
 
+Current implementation uses FastAPI's default error shape:
+
 ```json
-{
-  "data": null,
-  "meta": null,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Request validation failed",
-    "details": [{"field": "email", "issue": "invalid format"}]
-  }
-}
+{ "detail": "Exam code already exists" }
 ```
 
-Standard HTTP status codes: 200, 201, 204, 400, 401, 403, 404, 409, 422, 429, 500.
+Validation failures (422) return the FastAPI `detail` array with `loc`/`msg` entries; the
+frontend flattens these into a readable message.
+
+Status code semantics in use:
+
+| Code | Meaning |
+|------|---------|
+| 400 | Malformed request |
+| 401 | Missing/invalid/expired access token |
+| 403 | Authenticated but lacks the required role |
+| 404 | Referenced resource not found (e.g. unknown `exam_id`, missing parent topic) |
+| 409 | Business conflict: duplicate live unique value, duplicate mapping/syllabus version, topic with subtopics, hierarchy cycle |
+| 422 | Request body validation failure |
+| 500 | Unexpected server/database error |
+
+Unique-constraint violations that bypass service-level checks are mapped to **409**
+("A record with the same unique value already exists"), never 500. Uniqueness is enforced
+only among live rows (`deleted_at IS NULL`), so a soft-deleted record does not block re-use
+of its code/name/email.
 
 OpenAPI docs available at `/docs` (Swagger UI) and `/openapi.json`.

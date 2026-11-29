@@ -29,11 +29,20 @@ async function handleResponse<T>(response: Response): Promise<T> {
     try {
       const body = (await response.json()) as {
         error?: { code?: string; message?: string; details?: unknown };
-        detail?: string;
+        detail?: string | Array<{ msg?: string; loc?: unknown }>;
       };
       code = body.error?.code;
       details = body.error?.details || body.detail;
-      message = body.error?.message || body.detail || message;
+      if (typeof body.detail === "string") {
+        message = body.error?.message || body.detail || message;
+      } else if (Array.isArray(body.detail)) {
+        message =
+          body.detail
+            .map((d) => (typeof d?.msg === "string" ? d.msg : "Invalid request"))
+            .join("; ") || message;
+      } else {
+        message = body.error?.message || message;
+      }
     } catch {
       // ignore parse errors
     }
@@ -45,17 +54,50 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return response.json();
 }
 
-export async function apiFetch<T>(
+export interface PageResult<T> {
+  items: T[];
+  total: number;
+}
+
+async function doFetch(
   input: string,
   init?: RequestInit
-): Promise<T> {
+): Promise<Response> {
   const url = input.startsWith("http") ? input : `${API_BASE_URL}${input}`;
+  const token = getAccessToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(init?.headers as Record<string, string> | undefined),
   };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(url, { ...init, headers });
-  return handleResponse<T>(res);
+  if (res.status === 401 && token) {
+    removeAccessToken();
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+  }
+  return res;
+}
+
+export async function apiFetch<T>(
+  input: string,
+  init?: RequestInit
+): Promise<T> {
+  return handleResponse<T>(await doFetch(input, init));
+}
+
+export async function apiFetchPage<T>(
+  input: string,
+  init?: RequestInit
+): Promise<PageResult<T>> {
+  const response = await doFetch(input, init);
+  const items = await handleResponse<T[]>(response);
+  const raw = response.headers.get("X-Total-Count");
+  const parsed = raw === null || raw.trim() === "" ? NaN : Number(raw);
+  return { items, total: Number.isFinite(parsed) ? parsed : items.length };
 }
 
 export function getAccessToken(): string | null {
@@ -71,4 +113,22 @@ export function setAccessToken(token: string) {
 export function removeAccessToken() {
   if (typeof window === "undefined") return;
   localStorage.removeItem("assessiq_access_token");
+  localStorage.removeItem("assessiq_refresh_token");
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  display_alias?: string | null;
+  is_active: boolean;
+  created_at: string;
+  roles: string[];
+}
+
+export async function fetchCurrentUser(): Promise<SessionUser> {
+  return apiFetch<SessionUser>("/api/v1/auth/me");
+}
+
+export function isAdminUser(user: SessionUser | null | undefined): boolean {
+  return !!user?.roles?.includes("administrator");
 }
