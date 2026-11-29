@@ -31,7 +31,7 @@
 | Identity models (users, roles, user_roles, user_exams) | tested | |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **52 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination) |
+| Backend test suite | tested | `pytest`: **74 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -89,7 +89,42 @@
 - Syllabus versions store `effective_from` as a string, not a date column.
 
 ## Phase 3 — Question Bank
-All planned.
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Source repository | tested | `sources` table + `/sources` CRUD (soft-delete/retire); duplicate title → 409 |
+| Source versions & documents | tested | `/sources/{id}/versions`, `POST /sources/{id}/documents` (multipart, checksum de-dup); text files (.txt/.md/.csv/.json/.html) are extracted, chunked (~1200 chars) and embedded |
+| Source chunks | tested | `GET /sources/{id}/chunks` with pagination + `X-Total-Count`; embeddings stored as JSON vectors |
+| Question CRUD | tested | `/questions` (create draft with options + provenance), `PATCH /questions/{id}` only for draft/changes_requested, option rules per type |
+| Immutable versioning | tested | `question_versions` append-only; published versions cannot be edited (409); new version via `POST /questions/{id}/versions` |
+| Publication | tested | `POST /questions/{id}/publish` (admin) and approval decision with `publish=true`; previous versions become non-current |
+| Student-safe reads | tested | `GET /questions` returns only published questions without `is_correct`/`explanation`; drafts 404 for students |
+| Review workflow | tested | `POST /questions/{id}/submit` creates a pending review; `/question-reviews` queue (default `pending`, filters by exam), decisions approve/reject/request-changes, history |
+| Duplicate detection | tested | Exact + normalized hashes, trigram Jaccard, semantic cosine (mock embeddings); scoped per exam; self-excluded; pre-create check via `POST /questions/duplicate-check?exam_id=` |
+| Admin UI: questions | tested | `/admin/questions` — create/edit drafts, submit, publish, status/exam filters, duplicate panel |
+| Admin UI: reviews | tested | `/admin/reviews` — queue with decision filters and approve/reject/request-changes actions |
+| Admin UI: sources | tested | `/admin/sources` — register, upload text documents, browse versions and chunks |
+| Alembic migration | tested | `61d7028e09b3_phase_3_question_bank_and_sources.py` (10 tables); fresh-DB upgrade → 21 tables, `alembic check` clean |
+
+### Phase 3 verification evidence
+- `cd backend && pytest -q` → **74 passed**.
+- Fresh DB: `DATABASE_URL=sqlite:////tmp/phase3_fresh.db alembic upgrade head` → 21 tables;
+  `alembic check` → no new operations.
+- Live smoke against the dev server: source create → text upload → 1 chunk; question create →
+  submit → review queue 1 → approve/publish; student list returns 1 published question without
+  answer keys; duplicate check on the question itself returns 0 matches.
+- `npx tsc --noEmit` clean; `npm run lint` clean; `/admin/questions`, `/admin/reviews`,
+  `/admin/sources` return 200.
+
+### Known Phase 3 limitations
+- Embeddings are deterministic hashed bag-of-words vectors (64 dims) stored as JSON text; no
+  pgvector column/index and no real embedding provider yet (semantic score is lexical hashing).
+- Only text-based documents are chunked; PDFs are stored but not text-extracted (no pypdf).
+- Duplicate detection is advisory only; no DB uniqueness constraint on normalized question text.
+- The admin question form supports up to four options and does not attach source provenance
+  (the API supports arbitrary options and `sources`).
+- Review notes are collected via browser prompt; there is no dedicated review detail page.
+- Question reviewers can enter the admin area; admin-only pages still return 403 for them.
 
 ## Phases 4–8
 All planned.
@@ -111,5 +146,6 @@ All planned.
 
 ## Next steps
 1. ~~Commit and push Phase 2.~~ Done: `c446f99` on `origin/assessiq-phase2`.
-2. Phase 3 (in progress): source repository, question CRUD, versioning, human approval
-   workflow, duplicate detection (pgvector/trigram enabled when Postgres is available).
+2. Phase 3 implemented and tested (see above); pending commit/push to move to `completed`.
+3. Phase 4 (Assessment Engine): test configuration/creation, server-controlled timer,
+   autosave, idempotent submission, scoring and result generation.

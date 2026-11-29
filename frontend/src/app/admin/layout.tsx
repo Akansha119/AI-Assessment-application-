@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   fetchCurrentUser,
-  isAdminUser,
+  isStaffUser,
   removeAccessToken,
   type SessionUser,
 } from "@/lib/api";
@@ -25,7 +25,7 @@ export default function AdminLayout({
   const load = useCallback(async () => {
     try {
       const me = await fetchCurrentUser();
-      if (!isAdminUser(me)) {
+      if (!isStaffUser(me)) {
         setStatus("denied");
         return;
       }

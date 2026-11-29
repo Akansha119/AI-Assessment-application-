@@ -9,6 +9,9 @@ import {
   BookOpen,
   ListTree,
   Users,
+  FileQuestion,
+  ClipboardCheck,
+  Library,
   LogOut,
   Menu,
   X,
@@ -21,6 +24,9 @@ const NAV = [
   { href: "/admin/exams", label: "Exams", icon: GraduationCap },
   { href: "/admin/subjects", label: "Subjects", icon: BookOpen },
   { href: "/admin/topics", label: "Topics", icon: ListTree },
+  { href: "/admin/questions", label: "Questions", icon: FileQuestion },
+  { href: "/admin/reviews", label: "Reviews", icon: ClipboardCheck },
+  { href: "/admin/sources", label: "Sources", icon: Library },
   { href: "/admin/users", label: "Users", icon: Users },
 ] as const;
 

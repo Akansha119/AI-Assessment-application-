@@ -139,8 +139,13 @@ Mapping responses embed a `subject: {id, code, name}` reference.
 | GET | `/sources/{id}` | Get source |
 | PATCH | `/sources/{id}` | Update source | Admin |
 | DELETE | `/sources/{id}` | Retire source | Admin |
-| POST | `/sources/{id}/documents` | Upload document | Admin |
-| GET | `/sources/{id}/chunks` | List extracted chunks | Admin / Reviewer |
+| POST | `/sources/{id}/documents` | Upload document (multipart: `file`, optional `version_label`, `notes`) | Admin |
+| GET | `/sources/{id}/chunks` | List extracted chunks (pagination) | Admin / Reviewer |
+| POST | `/sources/{id}/versions` | Add source version (`version_label`, `notes` as form fields) | Admin |
+| GET | `/sources/{id}/versions` | List source versions | Admin / Reviewer |
+
+Notes: uploads are checksum-deduplicated (409 on re-upload). Text documents are extracted,
+split into ~1200-character chunks and embedded; non-text files are stored without chunks.
 
 ## 10. Questions — `/api/v1/questions`
 
@@ -149,22 +154,35 @@ Student-facing endpoints EXCLUDE correct answers and explanations before submiss
 | Method | Endpoint | Access |
 |--------|----------|--------|
 | GET | `/questions` | List published questions (filter/exam/subject/topic/difficulty, pagination) | Student+ |
-| GET | `/questions/{id}` | Get published question (no answer key for students) | Student+ |
-| POST | `/questions` | Create draft/historical question | Admin |
-| PATCH | `/questions/{id}` | Update draft (only non-published versions) | Admin |
-| POST | `/questions/{id}/versions` | Create new version | Admin |
-| GET | `/questions/{id}/versions` | List versions | Admin / Reviewer |
-| GET | `/questions/{id}/sources` | List source provenance | Admin / Reviewer |
-| POST | `/questions/{id}/duplicate-check` | Run duplicate detection | Admin |
+| GET | `/questions/{id}` | Get question (published only for students; staff see drafts) | Student+ |
+| GET | `/questions/manage` | List all statuses (filters: `status`, `exam_id`, `subject_id`, `topic_id`, `difficulty`) | Admin / Reviewer |
+| POST | `/questions` | Create draft question with options and provenance | Admin |
+| PATCH | `/questions/{id}` | Update draft / correction-requested version (published → 409) | Admin |
+| POST | `/questions/{id}/versions` | Create new immutable version (option `submit_for_review`) | Admin |
+| GET | `/questions/{id}/versions` | List versions (newest first) | Admin / Reviewer |
+| GET | `/questions/{id}/sources` | List provenance of the current version | Admin / Reviewer |
+| POST | `/questions/{id}/submit` | Submit current draft for review (creates pending review) | Admin |
+| POST | `/questions/{id}/publish` | Publish current version directly (admin override) | Admin |
+| POST | `/questions/{id}/duplicate-check` | Run duplicate detection (body optional `question_text`, `threshold`, `limit`) | Admin |
+| POST | `/questions/duplicate-check?exam_id=` | Check arbitrary text before creating | Admin |
+
+Notes: option rules — `mcq_single`/`true_false` need exactly one correct option,
+`mcq_multi` at least one, all types need ≥2 options (true/false exactly 2). Topic must belong
+to the given subject (409 otherwise). Duplicate detection compares against all non-rejected
+versions in the same exam and reports `method` (`exact`/`normalized`/`trigram`/`semantic`) and
+`score`.
 
 ## 11. Question Reviews — `/api/v1/question-reviews`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/question-reviews` | Review queue (filter by status, exam) | Reviewer / Admin |
-| GET | `/question-reviews/{id}` | Review detail | Reviewer / Admin |
-| POST | `/question-reviews/{id}/decision` | Approve / Reject / Request Correction | Reviewer |
-| GET | `/question-reviews/{id}/history` | Decision history | Reviewer / Admin |
+| GET | `/question-reviews` | Review queue (`decision` defaults to `pending`; `all` disables filter; optional `exam_id`) | Reviewer / Admin |
+| GET | `/question-reviews/{id}` | Review detail (includes nested version) | Reviewer / Admin |
+| POST | `/question-reviews/{id}/decision` | `{decision: approved|rejected|changes_requested, notes?, publish?}` | Reviewer / Admin |
+| GET | `/question-reviews/{id}/history` | All decisions for the same version | Reviewer / Admin |
+
+Notes: `approved` + `publish: true` sets the version live and makes it current; decisions on an
+already-decided review return 409.
 
 ## 12. Tests — `/api/v1/tests`
 

@@ -9,3 +9,17 @@ from app.repositories.exam_subject_repository import ExamSubjectRepository  # no
 from app.repositories.syllabus_version_repository import (  # noqa: F401
     SyllabusVersionRepository,
 )
+from app.repositories.source_repository import (  # noqa: F401
+    SourceRepository,
+    SourceVersionRepository,
+    SourceDocumentRepository,
+    SourceChunkRepository,
+)
+from app.repositories.question_repository import (  # noqa: F401
+    QuestionRepository,
+    QuestionVersionRepository,
+    QuestionOptionRepository,
+    QuestionSourceRepository,
+    QuestionEmbeddingRepository,
+    QuestionReviewRepository,
+)

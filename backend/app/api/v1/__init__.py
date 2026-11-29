@@ -6,7 +6,10 @@ from app.api.v1.endpoints import (
     exam_patterns,
     exam_subjects,
     exams,
+    question_reviews,
+    questions,
     roles,
+    sources,
     subjects,
     syllabus_versions,
     topics,
@@ -29,4 +32,10 @@ api_router.include_router(subjects.router, prefix="/subjects", tags=["subjects"]
 api_router.include_router(topics.router, prefix="/topics", tags=["topics"])
 api_router.include_router(
     syllabus_versions.router, prefix="/syllabus-versions", tags=["syllabus-versions"]
+)
+
+api_router.include_router(sources.router, prefix="/sources", tags=["sources"])
+api_router.include_router(questions.router, prefix="/questions", tags=["questions"])
+api_router.include_router(
+    question_reviews.router, prefix="/question-reviews", tags=["question-reviews"]
 )

@@ -132,3 +132,9 @@ export async function fetchCurrentUser(): Promise<SessionUser> {
 export function isAdminUser(user: SessionUser | null | undefined): boolean {
   return !!user?.roles?.includes("administrator");
 }
+
+export function isStaffUser(user: SessionUser | null | undefined): boolean {
+  return !!user?.roles?.some((role) =>
+    ["administrator", "question_reviewer"].includes(role)
+  );
+}

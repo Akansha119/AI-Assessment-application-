@@ -84,6 +84,12 @@ def student_auth(db_session):
 
 
 @pytest.fixture
+def reviewer_auth(db_session):
+    """Bearer headers for a freshly created question reviewer."""
+    return _user_with_role(db_session, "phase3-reviewer@example.com", "question_reviewer")
+
+
+@pytest.fixture
 def exam_id(client, admin_auth):
     """An existing exam created through the API."""
     resp = client.post(

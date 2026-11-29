@@ -10,3 +10,17 @@ from app.models.subject import Subject  # noqa: F401
 from app.models.exam_subject import ExamSubject  # noqa: F401
 from app.models.topic import Topic  # noqa: F401
 from app.models.syllabus_version import SyllabusVersion  # noqa: F401
+from app.models.source import (  # noqa: F401
+    Source,
+    SourceVersion,
+    SourceDocument,
+    SourceChunk,
+)
+from app.models.question import (  # noqa: F401
+    Question,
+    QuestionVersion,
+    QuestionOption,
+    QuestionSource,
+    QuestionReview,
+    QuestionEmbedding,
+)
