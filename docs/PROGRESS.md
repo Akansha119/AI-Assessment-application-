@@ -7,10 +7,11 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phase 1 and Phase 2 are **`completed`**: implemented, tested, documented, committed and
-> pushed. Phase 2 was pushed as commit `c446f99` to `origin/assessiq-phase2` because the
-> remote `develop` branch contains an unrelated history (a separate Phase 1+2 implementation
-> with no merge base).
+> Phases 1–4 are **`completed`**: implemented, tested, documented, committed and pushed.
+> Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
+> implementation with no merge base), each phase is pushed as its own branch:
+> `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`) and
+> `origin/assessiq-phase4` (`19df65d`).
 
 ## Phase 1 — Foundation
 
@@ -175,7 +176,7 @@ All planned.
 - Phase 1 commit: `f9fa9cd`; docs commit: `e848968`
 - Phase 2: `c446f99` + docs `85ce888` on `origin/assessiq-phase2`
 - Phase 3: `327d137` on `origin/assessiq-phase3`
-- Phase 4: pushed on `origin/assessiq-phase4` (see commit log)
+- Phase 4: `19df65d` on `origin/assessiq-phase4`
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -189,6 +190,6 @@ All planned.
 ## Next steps
 1. ~~Phase 2~~ Done: `c446f99` on `origin/assessiq-phase2`.
 2. ~~Phase 3~~ Done: `327d137` on `origin/assessiq-phase3`.
-3. ~~Phase 4~~ Done: pushed on `origin/assessiq-phase4`.
+3. ~~Phase 4~~ Done: `19df65d` on `origin/assessiq-phase4`.
 4. Phase 5 (Analytics): student dashboard aggregates, topic/subject/difficulty performance,
    historical trends and Recharts visualisations.
