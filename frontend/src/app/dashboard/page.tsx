@@ -84,14 +84,20 @@ export default function DashboardPage() {
               <CardTitle className="text-sm">Examinations</CardTitle>
               <CardDescription>Select an exam to begin.</CardDescription>
             </Card>
-            <Card className="border-none bg-muted p-4">
+            <Link
+              href="/tests"
+              className="rounded-xl border bg-muted p-4 transition hover:border-primary/40"
+            >
               <CardTitle className="text-sm">Tests</CardTitle>
               <CardDescription>Attempt mock and topic-wise tests.</CardDescription>
-            </Card>
-            <Card className="border-none bg-muted p-4">
-              <CardTitle className="text-sm">Analytics</CardTitle>
-              <CardDescription>Track your performance trends.</CardDescription>
-            </Card>
+            </Link>
+            <Link
+              href="/results"
+              className="rounded-xl border bg-muted p-4 transition hover:border-primary/40"
+            >
+              <CardTitle className="text-sm">Results</CardTitle>
+              <CardDescription>Track scores, accuracy and analytics.</CardDescription>
+            </Link>
             <Card className="border-none bg-muted p-4">
               <CardTitle className="text-sm">AI Tutor</CardTitle>
               <CardDescription>Personalized assessment guidance.</CardDescription>

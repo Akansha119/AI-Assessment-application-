@@ -24,3 +24,10 @@ from app.models.question import (  # noqa: F401
     QuestionReview,
     QuestionEmbedding,
 )
+from app.models.assessment import (  # noqa: F401
+    Test,
+    TestQuestion,
+    TestAttempt,
+    StudentAnswer,
+    TestResult,
+)

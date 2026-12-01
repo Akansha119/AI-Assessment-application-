@@ -2,16 +2,19 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    attempts,
     auth,
     exam_patterns,
     exam_subjects,
     exams,
     question_reviews,
     questions,
+    results,
     roles,
     sources,
     subjects,
     syllabus_versions,
+    tests,
     topics,
     users,
 )
@@ -39,3 +42,7 @@ api_router.include_router(questions.router, prefix="/questions", tags=["question
 api_router.include_router(
     question_reviews.router, prefix="/question-reviews", tags=["question-reviews"]
 )
+
+api_router.include_router(tests.router, prefix="/tests", tags=["tests"])
+api_router.include_router(attempts.router, prefix="/attempts", tags=["attempts"])
+api_router.include_router(results.router, prefix="/results", tags=["results"])

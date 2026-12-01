@@ -11,6 +11,7 @@ import {
   Users,
   FileQuestion,
   ClipboardCheck,
+  ClipboardList,
   Library,
   LogOut,
   Menu,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/admin/questions", label: "Questions", icon: FileQuestion },
   { href: "/admin/reviews", label: "Reviews", icon: ClipboardCheck },
   { href: "/admin/sources", label: "Sources", icon: Library },
+  { href: "/admin/tests", label: "Tests", icon: ClipboardList },
   { href: "/admin/users", label: "Users", icon: Users },
 ] as const;
 

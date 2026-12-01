@@ -31,7 +31,7 @@
 | Identity models (users, roles, user_roles, user_exams) | tested | |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **74 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3) |
+| Backend test suite | tested | `pytest`: **81 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -126,14 +126,56 @@
 - Review notes are collected via browser prompt; there is no dedicated review detail page.
 - Question reviewers can enter the admin area; admin-only pages still return 403 for them.
 
-## Phases 4–8
+## Phase 4 — Assessment Engine
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Test configuration | tested | `tests` + `test_questions`; `/tests` CRUD, publish/retire; auto-selection of published questions by exam/subject/topic/difficulty/count or explicit version IDs |
+| Question immutability in tests | tested | Only published versions can be attached; test questions reference exact `question_version_id` |
+| Start attempt | tested | `POST /attempts?test_id=` returns ordered questions without answers; one active attempt per student/test; expiry stored server-side |
+| Randomization | tested | Per-attempt question and option order persisted on the attempt (`question_order`, `option_orders`) |
+| Autosave & flags | tested | `POST /attempts/{id}/answers` upserts (idempotent) with time tracking; `PATCH /attempts/{id}/review-flag` |
+| Server-controlled timer | tested | `expires_at = started_at + duration`; reads/saves after expiry auto-finalize the attempt as `expired` |
+| Idempotent submission | tested | Repeat `POST /attempts/{id}/submit` returns the same result; auto-submit on expiry |
+| Scoring | tested | Per-question marks, negative marking, multi-select exact-match, unanswered excluded from accuracy; marks % separate from accuracy |
+| Results | tested | `test_results` with counts, marks, accuracy, average response time; detailed review exposes correct options and explanations only after submission |
+| Result analytics | tested | `/results/{id}/analytics` breakdown by subject, topic and difficulty |
+| Admin UI: tests | tested | `/admin/tests` — create draft tests from published questions, publish/retire, inspect answer keys |
+| Student UI: tests & attempts | tested | `/tests` catalogue, timed `/attempts/{id}` runner with palette, autosave, review flags and submit |
+| Student UI: results | tested | `/results` history and `/results/{id}` detailed review with analytics |
+| Alembic migration | tested | `b7e3f1a2c9d4_phase_4_assessment_engine.py` (5 tables); fresh-DB upgrade → 26 tables, `alembic check` clean |
+
+### Phase 4 verification evidence
+- `cd backend && pytest -q` → **81 passed**.
+- Fresh DB: `DATABASE_URL=sqlite:////tmp/phase4_fresh.db alembic upgrade head` → 26 tables;
+  `alembic check` → no new operations.
+- Live smoke: create test from a published question → publish → student list; start attempt →
+  save answer → review flag → submit (2.0 marks, 100% accuracy) → result detail + analytics;
+  retire test.
+- `npx tsc --noEmit` clean; `npm run lint` clean; `/tests`, `/results`, `/results/{id}`,
+  `/attempts/{id}`, `/admin/tests` return 200.
+
+### Known Phase 4 limitations
+- No resume link for an in-progress attempt from the test catalogue (refresh the attempt tab);
+  there is no "my attempts" list yet.
+- Admin UI selects questions automatically by filters; choosing individual questions is
+  API-only (`question_version_ids`).
+- `student_answers.selected_option_ids` is JSON text (portable to Postgres JSONB later);
+  `DATABASE_DESIGN.md` still shows a single `option_id` column.
+- Result analytics are computed on demand from the attempt (no cached `topic_performance`
+  rollups yet; those arrive with Phase 5).
+- Auto-submit happens lazily on the next request or client tick; there is no background worker.
+
+## Phases 5–8
 All planned.
 
 ## Git
 - Branch: `develop`
 - Remote: `origin` https://github.com/Akansha119/AI-Assessment-application-.git
-- Working tree: **dirty** (Phase 2 changes uncommitted as of this update)
 - Phase 1 commit: `f9fa9cd`; docs commit: `e848968`
+- Phase 2: `c446f99` + docs `85ce888` on `origin/assessiq-phase2`
+- Phase 3: `327d137` on `origin/assessiq-phase3`
+- Phase 4: pushed on `origin/assessiq-phase4` (see commit log)
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -145,7 +187,8 @@ All planned.
   (administrator), `demo@example.com / DemoPass123` (student).
 
 ## Next steps
-1. ~~Commit and push Phase 2.~~ Done: `c446f99` on `origin/assessiq-phase2`.
-2. Phase 3 implemented and tested (see above); pending commit/push to move to `completed`.
-3. Phase 4 (Assessment Engine): test configuration/creation, server-controlled timer,
-   autosave, idempotent submission, scoring and result generation.
+1. ~~Phase 2~~ Done: `c446f99` on `origin/assessiq-phase2`.
+2. ~~Phase 3~~ Done: `327d137` on `origin/assessiq-phase3`.
+3. ~~Phase 4~~ Done: pushed on `origin/assessiq-phase4`.
+4. Phase 5 (Analytics): student dashboard aggregates, topic/subject/difficulty performance,
+   historical trends and Recharts visualisations.

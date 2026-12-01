@@ -188,30 +188,47 @@ already-decided review return 409.
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/tests` | List available tests (student: eligible; admin: all) |
-| POST | `/tests` | Create test | Admin |
-| GET | `/tests/{id}` | Get test config (questions without answers) | Student (eligible) / Admin |
-| PATCH | `/tests/{id}` | Update test | Admin |
-| DELETE | `/tests/{id}` | Retire test | Admin |
+| GET | `/tests` | List tests (students: published only; staff: all, optional `status`) | Authenticated |
+| POST | `/tests` | Create draft test (auto-select or explicit `question_version_ids`) | Admin |
+| GET | `/tests/{id}` | Test config (students: no answer keys/explanations) | Authenticated (published) / Admin |
+| PATCH | `/tests/{id}` | Update a draft test only (published → 409) | Admin |
+| POST | `/tests/{id}/publish` | Publish (requires ≥1 question) | Admin |
+| POST | `/tests/{id}/retire` | Retire (hidden from students) | Admin |
+
+Create body: `exam_id`, `title`, optional `description`, `test_type`
+(`topic_wise|subject_wise|full_length|previous_year|custom_practice|ai_recommended`),
+`subject_id`, `topic_id`, `duration_minutes`, `marks_per_correct`, `negative_marks`,
+`randomize_questions`, `randomize_options`, `count`, `difficulty`, or an explicit
+`question_version_ids` list. Only published question versions are accepted. Marks for each
+question default to `marks_per_correct`.
 
 ## 13. Attempts — `/api/v1/attempts`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| POST | `/attempts` | Start attempt (returns attempt_id, questions w/o answers) | Student |
-| GET | `/attempts/{id}` | Get attempt state (answers, timer, flags) | Student (owner) / Admin |
-| POST | `/attempts/{id}/answers` | Save/autosave an answer (idempotent) | Student (owner) |
-| PATCH | `/attempts/{id}/review-flag` | Toggle review flag | Student (owner) |
-| POST | `/attempts/{id}/submit` | Submit attempt (server computes score) | Student (owner) |
-| GET | `/attempts/{id}/result` | Get result | Student (owner) / Admin |
+| POST | `/attempts?test_id=` | Start attempt (returns attempt id, ordered questions without answers) | Authenticated |
+| GET | `/attempts/{id}` | Attempt state (answers, remaining seconds, flags); auto-finalizes when expired | Owner / Admin |
+| POST | `/attempts/{id}/answers` | Upsert answer: `{question_version_id, selected_option_ids, time_spent_seconds, is_marked_for_review?}` | Owner |
+| PATCH | `/attempts/{id}/review-flag` | `{question_version_id, is_marked_for_review}` | Owner |
+| POST | `/attempts/{id}/submit` | Submit and score (idempotent; returns existing result) | Owner |
+| GET | `/attempts/{id}/result` | Fetch the attempt result | Owner / Admin |
+
+One active attempt per student/test (409). `expires_at` is server-side; once passed, reads and
+writes finalize the attempt as `expired` and answers are rejected (409). Randomised question and
+option order is persisted per attempt.
 
 ## 14. Results — `/api/v1/results`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/results` | List own results (pagination/filter) | Student |
-| GET | `/results/{id}` | Get detailed result with explanations | Student (owner) / Admin |
-| GET | `/results/{id}/analytics` | Topic/subject/difficulty breakdown | Student (owner) / Admin |
+| GET | `/results` | List results (students: own; admin: all; pagination) | Authenticated |
+| GET | `/results/{id}` | Detailed result with per-question correct answers and explanations | Owner / Admin |
+| GET | `/results/{id}/analytics` | Subject/topic/difficulty breakdown | Owner / Admin |
+
+Scoring: `marks = correct × marks_per_correct − incorrect × negative_marks`; unanswered questions
+score 0. `accuracy = correct / answered × 100` (unanswered excluded), while
+`marks_percentage = marks_obtained / total_marks × 100`. Multi-select questions are correct only when the selected set
+exactly matches the key. Correct answers and explanations are never exposed before submission.
 
 ## 15. Analytics — `/api/v1/analytics`
 
