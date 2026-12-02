@@ -24,6 +24,9 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://assessiq:assessiq@localhost:5432/assessiq",
         alias="DATABASE_URL",
     )
+    db_pool_size: int = Field(default=10, alias="DB_POOL_SIZE")
+    db_max_overflow: int = Field(default=20, alias="DB_MAX_OVERFLOW")
+    db_pool_timeout: int = Field(default=30, alias="DB_POOL_TIMEOUT")
 
     # Security / JWT
     jwt_secret_key: str = Field(default="change-me-jwt-secret", alias="JWT_SECRET_KEY")

@@ -4,7 +4,13 @@ export const dynamic = "force-dynamic";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, removeAccessToken, isAdminUser, type SessionUser } from "@/lib/api";
+import {
+  apiFetch,
+  getAccessToken,
+  isAdminUser,
+  removeAccessToken,
+  type SessionUser,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
@@ -15,7 +21,7 @@ export default function DashboardPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("assessiq_access_token") : null;
+    const token = getAccessToken();
     if (!token) {
       router.push("/login");
       return;

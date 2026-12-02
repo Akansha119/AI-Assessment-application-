@@ -75,3 +75,7 @@ coverage/
 
 # Uploaded source documents
 backend/storage/
+
+# SQLite WAL sidecar files
+*.db-shm
+*.db-wal

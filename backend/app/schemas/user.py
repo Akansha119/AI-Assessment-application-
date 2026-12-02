@@ -1,9 +1,9 @@
 """User schemas."""
 from datetime import datetime
-from typing import List, Optional, Union
+from typing import List, Literal, Optional, Union
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class UserBase(BaseModel):
@@ -15,6 +15,12 @@ class UserCreate(UserBase):
     password: str
 
 
+class UserAdminCreate(UserBase):
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["student", "administrator", "question_reviewer"] = "student"
+    is_active: bool = True
+
+
 class UserOut(UserBase):
     id: UUID
     is_active: bool
@@ -24,8 +30,14 @@ class UserOut(UserBase):
 
 
 class UserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
     display_alias: Optional[str] = None
     is_active: Optional[bool] = None
+    password: Optional[str] = Field(default=None, min_length=8, max_length=128)
+
+
+class RoleAssignment(BaseModel):
+    role_id: UUID
 
 
 class UserWithRoles(UserOut):

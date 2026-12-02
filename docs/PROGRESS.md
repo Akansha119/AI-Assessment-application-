@@ -30,9 +30,10 @@
 | requirements.txt (pinned) | completed | backend/requirements.txt |
 | PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Three migrations: `100d7c8da84a_initial_schema.py`, `4f2a9c7d1b6e_soft_delete_aware_unique_indexes.py`, `8c1d5b7e2f90_exam_pattern_single_default.py`, all verified by upgrading a fresh SQLite DB from scratch; dev DB at head, `alembic check` clean. Local dev DB is SQLite (`backend/assessiq.db`); Postgres not installed in this environment |
 | Identity models (users, roles, user_roles, user_exams) | tested | |
+| Admin user management | tested | `POST/PATCH /users` create, edit and reset passwords; `/admin/users` search (`q`), role/status filters, role checkboxes and custom-role creation; role assign/remove endpoints; duplicate email → 409; system/assigned role deletion → 409 |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **81 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4) |
+| Backend test suite | tested | `pytest`: **91 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -186,6 +187,20 @@ All planned.
 - Dev servers: `backend/.run/start-backend.sh` (port 8000), `.run/start-frontend.sh` (port 3000).
 - Seeded dev users (`backend/scripts_seed_users.py`): `admin@example.com / AdminPass123`
   (administrator), `demo@example.com / DemoPass123` (student).
+
+## Scalability & multi-user sessions
+- Auth tokens are stored per browser tab (`sessionStorage`) with automatic refresh, so two tabs
+  can be signed in as different users without logging each other out; a 401 only clears the
+  current tab.
+- Access tokens are refreshed transparently using the per-tab refresh token before redirecting
+  to login.
+- SQLite runs in WAL mode with `busy_timeout=30000`, `synchronous=NORMAL` and foreign keys on;
+  the engine uses a bounded connection pool. PostgreSQL uses the same pool settings plus
+  `pool_recycle`.
+- The API runs with `UVICORN_WORKERS` (default 2) uvicorn workers; transient SQLite lock
+  contention returns HTTP 503 with `Retry-After` instead of a 500/crash.
+- JWT auth is stateless, so concurrent users and repeated logins are independent by design;
+  covered by `tests/test_sessions.py`.
 
 ## Next steps
 1. ~~Phase 2~~ Done: `c446f99` on `origin/assessiq-phase2`.

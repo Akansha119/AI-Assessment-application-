@@ -45,10 +45,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 cp ../.env.example .env   # fill in required values
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 ```
 
 API docs: http://localhost:8000/docs
+
+`UVICORN_WORKERS` controls the number of worker processes (default 2 in the bundled
+scripts). Each worker shares the database through a bounded connection pool.
 
 ### Frontend
 ```bash
@@ -64,6 +67,21 @@ App: http://localhost:3000
 ```bash
 docker compose up --build
 ```
+
+## Concurrency and multi-user sessions
+
+- **Independent tabs.** Auth tokens live in `sessionStorage`, so every browser tab keeps its
+  own signed-in user. Signing in as a different account in a second tab does not affect the
+  first tab, and signing out only ends that tab's session.
+- **Silent refresh.** Access tokens last 15 minutes; the frontend refreshes them automatically
+  with the per-tab refresh token and retries the request, so active sessions are not dropped.
+- **Concurrent requests.** The API runs multiple uvicorn workers behind a pooled database
+  connection; SQLite uses WAL journaling plus a 30s busy timeout so readers never block and
+  writers queue instead of failing. Momentary lock contention returns HTTP 503 with
+  `Retry-After` rather than a crash.
+- **Production.** Point `DATABASE_URL` at PostgreSQL (pool size via `DB_POOL_SIZE`,
+  `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`) and raise `UVICORN_WORKERS` to match available CPUs.
+  Authentication is stateless JWT, so any worker can serve any session.
 
 ## Environment
 

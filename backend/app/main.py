@@ -2,7 +2,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 
 from app.api.v1 import api_router
 from app.core.config import settings
@@ -44,6 +44,23 @@ def create_app() -> FastAPI:
         else:
             detail = "A record with the same unique value already exists"
         return JSONResponse(status_code=409, content={"detail": detail})
+
+    @app.exception_handler(OperationalError)
+    async def operational_exception_handler(request: Request, exc: OperationalError):
+        """Return a retryable response while the database is briefly busy."""
+        message = str(exc.orig or exc).lower()
+        if "locked" in message or "busy" in message or "timeout" in message:
+            logger.warning("database_busy", error=str(exc.orig))
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "The service is busy. Please retry shortly."},
+                headers={"Retry-After": "1"},
+            )
+        logger.error("database_error", error=str(exc))
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "A database error occurred"},
+        )
 
     @app.exception_handler(SQLAlchemyError)
     async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):

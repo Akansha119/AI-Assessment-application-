@@ -64,22 +64,36 @@ async function doFetch(
   init?: RequestInit
 ): Promise<Response> {
   const url = input.startsWith("http") ? input : `${API_BASE_URL}${input}`;
-  const token = getAccessToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(init?.headers as Record<string, string> | undefined),
+  const isAuthEndpoint =
+    url.includes("/api/v1/auth/login") || url.includes("/api/v1/auth/refresh");
+
+  const buildInit = (token: string | null): RequestInit => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(init?.headers as Record<string, string> | undefined),
+    };
+    if (token && !headers.Authorization) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return { ...init, headers };
   };
-  if (token && !headers.Authorization) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  const res = await fetch(url, { ...init, headers });
-  if (res.status === 401 && token) {
-    removeAccessToken();
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
+
+  let response = await fetch(url, buildInit(getAccessToken()));
+
+  if (response.status === 401 && !isAuthEndpoint) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      response = await fetch(url, buildInit(getAccessToken()));
+    }
+    if (response.status === 401) {
+      removeAccessToken();
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
     }
   }
-  return res;
+
+  return response;
 }
 
 export async function apiFetch<T>(
@@ -100,20 +114,92 @@ export async function apiFetchPage<T>(
   return { items, total: Number.isFinite(parsed) ? parsed : items.length };
 }
 
+const ACCESS_TOKEN_KEY = "assessiq_access_token";
+const REFRESH_TOKEN_KEY = "assessiq_refresh_token";
+
+function migrateLegacyTokens() {
+  if (typeof window === "undefined") return;
+  try {
+    const legacyAccess = window.localStorage.getItem(ACCESS_TOKEN_KEY);
+    const legacyRefresh = window.localStorage.getItem(REFRESH_TOKEN_KEY);
+    if (legacyAccess && !window.sessionStorage.getItem(ACCESS_TOKEN_KEY)) {
+      window.sessionStorage.setItem(ACCESS_TOKEN_KEY, legacyAccess);
+    }
+    if (legacyRefresh && !window.sessionStorage.getItem(REFRESH_TOKEN_KEY)) {
+      window.sessionStorage.setItem(REFRESH_TOKEN_KEY, legacyRefresh);
+    }
+    if (legacyAccess || legacyRefresh) {
+      window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+      window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    }
+  } catch {
+    // Storage can be unavailable in private/locked-down contexts.
+  }
+}
+
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("assessiq_access_token");
+  migrateLegacyTokens();
+  return window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
 export function setAccessToken(token: string) {
   if (typeof window === "undefined") return;
-  localStorage.setItem("assessiq_access_token", token);
+  migrateLegacyTokens();
+  window.sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  migrateLegacyTokens();
+  return window.sessionStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
+export function setRefreshToken(token: string) {
+  if (typeof window === "undefined") return;
+  migrateLegacyTokens();
+  window.sessionStorage.setItem(REFRESH_TOKEN_KEY, token);
 }
 
 export function removeAccessToken() {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("assessiq_access_token");
-  localStorage.removeItem("assessiq_refresh_token");
+  window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function refreshSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!response.ok) return false;
+      const data = (await response.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+      };
+      if (!data.access_token) return false;
+      setAccessToken(data.access_token);
+      if (data.refresh_token) setRefreshToken(data.refresh_token);
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  try {
+    return await refreshInFlight;
+  } finally {
+    refreshInFlight = null;
+  }
 }
 
 export interface SessionUser {

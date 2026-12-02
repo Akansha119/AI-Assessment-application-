@@ -4,7 +4,13 @@ export const dynamic = "force-dynamic";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, setAccessToken, removeAccessToken } from "@/lib/api";
+import {
+  apiFetch,
+  getAccessToken,
+  removeAccessToken,
+  setAccessToken,
+  setRefreshToken,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +37,7 @@ export default function LoginPage() {
         }
       );
       setAccessToken(data.access_token);
-      localStorage.setItem("assessiq_refresh_token", data.refresh_token);
+      setRefreshToken(data.refresh_token);
       try {
         const me = await apiFetch<{ roles?: string[] }>("/api/v1/auth/me");
         const isAdmin = (me.roles || []).includes("administrator");
@@ -53,7 +59,6 @@ export default function LoginPage() {
 
   function handleLogout() {
     removeAccessToken();
-    localStorage.removeItem("assessiq_refresh_token");
     router.push("/login");
     router.refresh();
   }
@@ -131,7 +136,3 @@ export default function LoginPage() {
   );
 }
 
-function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("assessiq_access_token");
-}

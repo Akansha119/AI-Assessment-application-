@@ -40,15 +40,27 @@ X-Total-Count: 137
 
 | Method | Endpoint | Description | Access |
 |--------|----------|-------------|--------|
-| GET | `/users` | List users (pagination/filter) | Admin |
+| GET | `/users` | List users (`q`, `role`, `is_active`, pagination) | Admin |
+| POST | `/users` | Create a user with an explicit role | Admin |
 | GET | `/users/{id}` | Get user | Admin / self |
-| PATCH | `/users/{id}` | Update user | Admin / self (restricted fields) |
+| PATCH | `/users/{id}` | Update email/alias/active/password | Admin / self (alias only) |
 | DELETE | `/users/{id}` | Deactivate user | Admin |
-| GET | `/users/{id}/roles` | List user roles | Admin |
-| POST | `/users/{id}/roles` | Assign role | Admin |
+| GET | `/users/{id}/roles` | List user roles | Admin / self |
+| POST | `/users/{id}/roles` | Assign role (`role_id`) | Admin |
 | DELETE | `/users/{id}/roles/{role_id}` | Remove role | Admin |
 | GET | `/users/{id}/exams` | List enrolled examinations | Admin / self |
 | POST | `/users/{id}/exams` | Enroll in examination | Admin / self |
+
+Create body: `email`, `password` (min 8), optional `display_alias`, `role`
+(`student|administrator|question_reviewer`, default `student`) and `is_active` (default true).
+Duplicate emails return 409; invalid roles/passwords return 422. Only administrators can create
+users.
+
+List responses include `roles` (role names). `GET /users` supports `q` (matches email or alias),
+`role` (role name) and `is_active`. Editing: administrators may change email, alias, active state
+and reset the password (min 8); other users may only change their own alias. Self-deactivation is
+rejected. Removing the `administrator` role from yourself or from the last active administrator
+returns 409.
 
 ## 3. Roles — `/api/v1/roles`
 
@@ -58,7 +70,11 @@ X-Total-Count: 137
 | POST | `/roles` | Admin |
 | GET | `/roles/{id}` | Admin |
 | PATCH | `/roles/{id}` | Admin |
-| DELETE | `/roles/{id}` | Admin |
+| DELETE | `/roles/{id}` | Admin (custom roles only) |
+
+Role names must match `^[a-z][a-z0-9_]*$` (2–50 chars) and are unique among live roles.
+`PATCH /roles/{id}` updates the description and renames custom roles (system roles cannot be
+renamed). Deleting a system role or a role still assigned to users returns 409.
 
 ## 4. Examinations — `/api/v1/exams`
 
