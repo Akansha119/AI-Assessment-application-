@@ -28,12 +28,13 @@
 | Next.js frontend init | completed | App Router, TS strict, Tailwind, shadcn-style UI, auth pages |
 | FastAPI backend init | completed | api/core/models/schemas/repositories/services + empty ai/analytics/tasks |
 | requirements.txt (pinned) | completed | backend/requirements.txt |
-| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Three migrations: `100d7c8da84a_initial_schema.py`, `4f2a9c7d1b6e_soft_delete_aware_unique_indexes.py`, `8c1d5b7e2f90_exam_pattern_single_default.py`, all verified by upgrading a fresh SQLite DB from scratch; dev DB at head, `alembic check` clean. Local dev DB is SQLite (`backend/assessiq.db`); Postgres not installed in this environment |
+| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Full chain verified on a fresh SQLite DB and on Neon PostgreSQL (`assessiq_linux`), both at head `b7e3f1a2c9d4`; `alembic check` clean on both. Dev DB is Neon Postgres; SQLite remains the test/offline fallback. `8c1d5b7e2f90` now uses `FALSE` instead of `0` for the boolean dedupe so it is portable |
 | Identity models (users, roles, user_roles, user_exams) | tested | |
 | Admin user management | tested | `POST/PATCH /users` create, edit and reset passwords; `/admin/users` search (`q`), role/status filters, role checkboxes and custom-role creation; role assign/remove endpoints; duplicate email → 409; system/assigned role deletion → 409 |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
+| Deactivated exam/subject listings | tested | `GET /exams|/subjects?state=deactivated` (admin only) + `POST /{id}/restore`; subjects restore their cascaded topics; `/admin/exams` and `/admin/subjects` have Active/Deactivated views with Restore |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **91 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management) |
+| Backend test suite | tested | `pytest`: **94 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -181,8 +182,8 @@ All planned.
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
-- Docker is not available in this WSL distro; PostgreSQL is not installed. Dev DB is SQLite at
-  `backend/assessiq.db`; tests use a throwaway SQLite file. Production target remains PostgreSQL
+- Docker is not available in this WSL distro. The dev database now lives on Neon PostgreSQL
+  (`assessiq_linux`); tests use a throwaway SQLite file, and SQLite remains a supported fallback
   (compose file uses `pgvector/pgvector:pg16`).
 - Dev servers: `backend/.run/start-backend.sh` (port 8000), `.run/start-frontend.sh` (port 3000).
 - Seeded dev users (`backend/scripts_seed_users.py`): `admin@example.com / AdminPass123`

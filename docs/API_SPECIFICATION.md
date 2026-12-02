@@ -80,11 +80,12 @@ renamed). Deleting a system role or a role still assigned to users returns 409.
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/exams` | List exams (authenticated) |
+| GET | `/exams?state=active\|deactivated` | List exams (`deactivated` admin only) |
 | POST | `/exams` | Create exam | Admin |
 | GET | `/exams/{id}` | Get exam |
 | PATCH | `/exams/{id}` | Update exam (name/description/active) | Admin |
-| DELETE | `/exams/{id}` | Soft-delete exam | Admin |
+| DELETE | `/exams/{id}` | Soft-delete (deactivate) exam | Admin |
+| POST | `/exams/{id}/restore` | Restore a deactivated exam (409 if code reused) | Admin |
 
 ## 4a. Exam Patterns — `/api/v1/exam-patterns`
 
@@ -106,11 +107,12 @@ optional. `difficulty_distribution` is free-form text for now.
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/subjects` | List subjects |
+| GET | `/subjects?state=active\|deactivated` | List subjects (`deactivated` admin only) |
 | POST | `/subjects` | Create subject | Admin |
 | GET | `/subjects/{id}` | Get subject |
 | PATCH | `/subjects/{id}` | Update subject (409 duplicate code) | Admin |
 | DELETE | `/subjects/{id}` | Soft-delete subject; cascades topic soft-deletion | Admin |
+| POST | `/subjects/{id}/restore` | Restore subject + its topics (409 if code reused) | Admin |
 
 ## 6. Exam-Subjects — `/api/v1/exam-subjects`
 

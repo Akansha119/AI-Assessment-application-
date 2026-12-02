@@ -30,7 +30,7 @@ DEFAULT_PREDICATE = sa.text("is_default AND deleted_at IS NULL")
 DEDUPLICATE_DEFAULTS = sa.text(
     """
     UPDATE exam_patterns
-    SET is_default = 0
+    SET is_default = FALSE
     WHERE is_default
       AND deleted_at IS NULL
       AND id NOT IN (

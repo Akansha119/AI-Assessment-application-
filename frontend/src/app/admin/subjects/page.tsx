@@ -38,12 +38,13 @@ export default function AdminSubjectsPage() {
   const [total, setTotal] = useState(0);
   const [skip, setSkip] = useState(0);
   const [limit, setLimit] = useState(25);
+  const [view, setView] = useState<"active" | "deactivated">("active");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const page = await apiFetchPage<Subject>(
-        `/api/v1/subjects?skip=${skip}&limit=${limit}`
+        `/api/v1/subjects?state=${view}&skip=${skip}&limit=${limit}`
       );
       setSubjects(page.items);
       setTotal(page.total);
@@ -53,7 +54,7 @@ export default function AdminSubjectsPage() {
     } finally {
       setLoading(false);
     }
-  }, [skip, limit]);
+  }, [skip, limit, view]);
 
   useEffect(() => {
     void load();
@@ -97,6 +98,7 @@ export default function AdminSubjectsPage() {
         });
       }
       startCreate();
+      setView("active");
       const nextSkip = Math.floor(total / limit) * limit;
       if (nextSkip !== skip) setSkip(nextSkip);
       else await load();
@@ -110,7 +112,7 @@ export default function AdminSubjectsPage() {
   async function removeSubject(subject: Subject) {
     if (
       !confirm(
-        `Delete subject "${subject.name}"? All of its topics will be removed too.`
+        `Deactivate subject "${subject.name}"? It and its topics move to Deactivated and can be restored.`
       )
     )
       return;
@@ -123,6 +125,23 @@ export default function AdminSubjectsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delete failed");
     }
+  }
+
+  async function restoreSubject(subject: Subject) {
+    try {
+      await apiFetch(`/api/v1/subjects/${subject.id}/restore`, {
+        method: "POST",
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Restore failed");
+    }
+  }
+
+  function switchView(next: "active" | "deactivated") {
+    setView(next);
+    setSkip(0);
+    startCreate();
   }
 
   return (
@@ -190,14 +209,38 @@ export default function AdminSubjectsPage() {
         </div>
 
         <div>
+          <div className="mb-4 flex gap-2">
+            <Button
+              variant={view === "active" ? "default" : "outline"}
+              size="sm"
+              onClick={() => switchView("active")}
+            >
+              Active
+            </Button>
+            <Button
+              variant={view === "deactivated" ? "default" : "outline"}
+              size="sm"
+              onClick={() => switchView("deactivated")}
+            >
+              Deactivated
+            </Button>
+          </div>
           {loading ? (
             <div className="flex justify-center py-16 text-muted-foreground">
               <Spinner className="mr-2" /> Loading subjects…
             </div>
           ) : total === 0 ? (
             <EmptyState
-              title="No subjects yet"
-              description="Create a subject to start building topics."
+              title={
+                view === "deactivated"
+                  ? "No deactivated subjects"
+                  : "No subjects yet"
+              }
+              description={
+                view === "deactivated"
+                  ? "Subjects you deactivate will appear here and can be restored."
+                  : "Create a subject to start building topics."
+              }
             />
           ) : (
             <DataTable headers={["Code", "Name", "Created", ""]}>
@@ -217,26 +260,38 @@ export default function AdminSubjectsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Link
-                        href={`/admin/topics?subject=${s.id}`}
-                        className="text-sm font-medium text-primary hover:underline"
-                      >
-                        Topics →
-                      </Link>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => startEdit(s)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeSubject(s)}
-                      >
-                        Delete
-                      </Button>
+                      {view === "deactivated" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => restoreSubject(s)}
+                        >
+                          Restore
+                        </Button>
+                      ) : (
+                        <>
+                          <Link
+                            href={`/admin/topics?subject=${s.id}`}
+                            className="text-sm font-medium text-primary hover:underline"
+                          >
+                            Topics →
+                          </Link>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startEdit(s)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => removeSubject(s)}
+                          >
+                            Deactivate
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

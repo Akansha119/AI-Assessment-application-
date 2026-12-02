@@ -81,7 +81,8 @@ docker compose up --build
   `Retry-After` rather than a crash.
 - **Production.** Point `DATABASE_URL` at PostgreSQL (pool size via `DB_POOL_SIZE`,
   `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`) and raise `UVICORN_WORKERS` to match available CPUs.
-  Authentication is stateless JWT, so any worker can serve any session.
+  Authentication is stateless JWT, so any worker can serve any session. Development currently
+  uses a Neon PostgreSQL database; SQLite remains supported for tests and offline work.
 
 ## Environment
 

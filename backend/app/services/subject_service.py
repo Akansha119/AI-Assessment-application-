@@ -52,11 +52,13 @@ class SubjectService:
     def get_by_code(self, code: str) -> Optional[Subject]:
         return self.subjects.get_by_code(code)
 
-    def list_subjects(self, skip: int = 0, limit: int = 100) -> List[Subject]:
-        return self.subjects.get_multi(skip=skip, limit=limit)
+    def list_subjects(
+        self, skip: int = 0, limit: int = 100, state: str = "active"
+    ) -> List[Subject]:
+        return self.subjects.get_multi_state(state, skip=skip, limit=limit)
 
-    def count_subjects(self) -> int:
-        return self.subjects.count()
+    def count_subjects(self, state: str = "active") -> int:
+        return self.subjects.count_state(state)
 
     def update(self, subject_id, subject_in: SubjectUpdate) -> Optional[Subject]:
         subject = self.subjects.get(subject_id)
@@ -89,3 +91,25 @@ class SubjectService:
             _soft_delete_topic_tree(self.db, topic)
         self.db.commit()
         return True
+
+    def restore(self, subject_id) -> Optional[Subject]:
+        subject = self.subjects.get_any(subject_id)
+        if subject is None:
+            return None
+        if subject.deleted_at is not None and self.subjects.get_by_code(subject.code):
+            raise ValueError(
+                "An active subject with this code already exists; rename or "
+                "deactivate it before restoring"
+            )
+        subject.deleted_at = None
+        self.db.add(subject)
+        for topic in (
+            self.db.query(Topic)
+            .filter(Topic.subject_id == subject.id, Topic.deleted_at.is_not(None))
+            .all()
+        ):
+            topic.deleted_at = None
+            self.db.add(topic)
+        self.db.commit()
+        self.db.refresh(subject)
+        return subject

@@ -43,6 +43,40 @@ class BaseRepository(Generic[ModelType]):
             .count()
         )
 
+    def get_any(self, id) -> ModelType | None:
+        id = self._coerce_id(id)
+        return self.db.query(self.model).filter(self.model.id == id).first()
+
+    def _state_query(self, state: str):
+        query = self.db.query(self.model)
+        if state == "deactivated":
+            return query.filter(self.model.deleted_at.is_not(None))
+        if state == "active":
+            return query.filter(self.model.deleted_at.is_(None))
+        return query
+
+    def get_multi_state(self, state: str, skip: int = 0, limit: int = 100):
+        return (
+            self._state_query(state)
+            .order_by(self.model.created_at.desc())
+            .offset(skip)
+            .limit(limit)
+            .all()
+        )
+
+    def count_state(self, state: str) -> int:
+        return self._state_query(state).count()
+
+    def restore(self, id) -> ModelType | None:
+        obj = self.get_any(id)
+        if obj is None:
+            return None
+        obj.deleted_at = None
+        self.db.add(obj)
+        self.db.commit()
+        self.db.refresh(obj)
+        return obj
+
     def create(self, obj_in) -> ModelType:
         data = obj_in.model_dump() if hasattr(obj_in, "model_dump") else dict(obj_in)
         db_obj = self.model(**data)

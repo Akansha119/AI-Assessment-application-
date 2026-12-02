@@ -50,12 +50,13 @@ export default function AdminExamsPage() {
   const [total, setTotal] = useState(0);
   const [skip, setSkip] = useState(0);
   const [limit, setLimit] = useState(25);
+  const [view, setView] = useState<"active" | "deactivated">("active");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const page = await apiFetchPage<Exam>(
-        `/api/v1/exams?skip=${skip}&limit=${limit}`
+        `/api/v1/exams?state=${view}&skip=${skip}&limit=${limit}`
       );
       setExams(page.items);
       setTotal(page.total);
@@ -65,7 +66,7 @@ export default function AdminExamsPage() {
     } finally {
       setLoading(false);
     }
-  }, [skip, limit]);
+  }, [skip, limit, view]);
 
   useEffect(() => {
     void load();
@@ -110,6 +111,7 @@ export default function AdminExamsPage() {
         });
       }
       startCreate();
+      setView("active");
       const nextSkip = Math.floor(total / limit) * limit;
       if (nextSkip !== skip) setSkip(nextSkip);
       else await load();
@@ -129,6 +131,21 @@ export default function AdminExamsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Delete failed");
     }
+  }
+
+  async function restoreExam(exam: Exam) {
+    try {
+      await apiFetch(`/api/v1/exams/${exam.id}/restore`, { method: "POST" });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Restore failed");
+    }
+  }
+
+  function switchView(next: "active" | "deactivated") {
+    setView(next);
+    setSkip(0);
+    startCreate();
   }
 
   return (
@@ -208,14 +225,38 @@ export default function AdminExamsPage() {
         </div>
 
         <div>
+          <div className="mb-4 flex gap-2">
+            <Button
+              variant={view === "active" ? "default" : "outline"}
+              size="sm"
+              onClick={() => switchView("active")}
+            >
+              Active
+            </Button>
+            <Button
+              variant={view === "deactivated" ? "default" : "outline"}
+              size="sm"
+              onClick={() => switchView("deactivated")}
+            >
+              Deactivated
+            </Button>
+          </div>
           {loading ? (
             <div className="flex justify-center py-16 text-muted-foreground">
               <Spinner className="mr-2" /> Loading exams…
             </div>
           ) : total === 0 ? (
             <EmptyState
-              title="No exams yet"
-              description="Create your first examination using the form."
+              title={
+                view === "deactivated"
+                  ? "No deactivated exams"
+                  : "No exams yet"
+              }
+              description={
+                view === "deactivated"
+                  ? "Exams you deactivate will appear here and can be restored."
+                  : "Create your first examination using the form."
+              }
             />
           ) : (
             <DataTable headers={["Code", "Name", "Status", "Created", ""]}>
@@ -231,35 +272,51 @@ export default function AdminExamsPage() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant={exam.is_active ? "default" : "secondary"}>
-                      {exam.is_active ? "Active" : "Inactive"}
-                    </Badge>
+                    {view === "deactivated" ? (
+                      <Badge variant="destructive">Deactivated</Badge>
+                    ) : (
+                      <Badge variant={exam.is_active ? "default" : "secondary"}>
+                        {exam.is_active ? "Active" : "Inactive"}
+                      </Badge>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
                     {new Date(exam.created_at).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Link
-                        href={`/admin/exams/${exam.id}`}
-                        className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-medium hover:bg-accent"
-                      >
-                        Manage
-                      </Link>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => startEdit(exam)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removeExam(exam)}
-                      >
-                        Deactivate
-                      </Button>
+                      {view === "deactivated" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => restoreExam(exam)}
+                        >
+                          Restore
+                        </Button>
+                      ) : (
+                        <>
+                          <Link
+                            href={`/admin/exams/${exam.id}`}
+                            className="inline-flex h-8 items-center rounded-md border border-input px-3 text-xs font-medium hover:bg-accent"
+                          >
+                            Manage
+                          </Link>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startEdit(exam)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => removeExam(exam)}
+                          >
+                            Deactivate
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>

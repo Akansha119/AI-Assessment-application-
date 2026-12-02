@@ -28,11 +28,13 @@ class ExamService:
     def get_by_code(self, code: str) -> Optional[Exam]:
         return self.exams.get_by_code(code)
 
-    def list_exams(self, skip: int = 0, limit: int = 100) -> List[Exam]:
-        return self.exams.get_multi(skip=skip, limit=limit)
+    def list_exams(
+        self, skip: int = 0, limit: int = 100, state: str = "active"
+    ) -> List[Exam]:
+        return self.exams.get_multi_state(state, skip=skip, limit=limit)
 
-    def count_exams(self) -> int:
-        return self.exams.count()
+    def count_exams(self, state: str = "active") -> int:
+        return self.exams.count_state(state)
 
     def update(self, exam_id, exam_in: ExamUpdate) -> Optional[Exam]:
         exam = self.exams.get(exam_id)
@@ -48,3 +50,14 @@ class ExamService:
 
     def deactivate(self, exam_id) -> bool:
         return self.exams.soft_delete(exam_id)
+
+    def restore(self, exam_id) -> Optional[Exam]:
+        exam = self.exams.get_any(exam_id)
+        if exam is None:
+            return None
+        if exam.deleted_at is not None and self.exams.get_by_code(exam.code):
+            raise ValueError(
+                "An active exam with this code already exists; rename or "
+                "deactivate it before restoring"
+            )
+        return self.exams.restore(exam_id)
