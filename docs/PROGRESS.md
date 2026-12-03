@@ -7,11 +7,12 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phases 1–5 are **`completed`**: implemented, tested, documented, committed and pushed.
+> Phases 1–6 are **`completed`**: implemented, tested, documented, committed and pushed.
 > Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
 > implementation with no merge base), each phase is pushed as its own branch:
-> `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`) and
-> `origin/assessiq-phase4` (`19df65d`).
+> `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`),
+> `origin/assessiq-phase4` (`19df65d`), `origin/assessiq-phase5` (`c98f9af`) and
+> `origin/assessiq-phase6` (Phase 6 feature commit `9d58934`).
 
 ## Phase 1 — Foundation
 
@@ -28,13 +29,13 @@
 | Next.js frontend init | completed | App Router, TS strict, Tailwind, shadcn-style UI, auth pages |
 | FastAPI backend init | completed | api/core/models/schemas/repositories/services + empty ai/analytics/tasks |
 | requirements.txt (pinned) | completed | backend/requirements.txt |
-| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Full chain verified on a fresh SQLite DB and on Neon PostgreSQL (`assessiq_linux`), both at head `b7e3f1a2c9d4`; `alembic check` clean on both. Dev DB is Neon Postgres; SQLite remains the test/offline fallback. `8c1d5b7e2f90` now uses `FALSE` instead of `0` for the boolean dedupe so it is portable |
+| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Full chain verified on a fresh SQLite DB and on Neon PostgreSQL (`assessiq_linux`), both at head `c9a1d2e3f4b5`; `alembic check` clean on both. Dev DB is Neon Postgres; SQLite remains the test/offline fallback. `8c1d5b7e2f90` now uses `FALSE` instead of `0` for the boolean dedupe so it is portable |
 | Identity models (users, roles, user_roles, user_exams) | tested | |
 | Admin user management | tested | `POST/PATCH /users` create, edit and reset passwords; `/admin/users` search (`q`), role/status filters, role checkboxes and custom-role creation; role assign/remove endpoints; duplicate email → 409; system/assigned role deletion → 409 |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Deactivated exam/subject listings | tested | `GET /exams|/subjects?state=deactivated` (admin only) + `POST /{id}/restore`; subjects restore their cascaded topics; `/admin/exams` and `/admin/subjects` have Active/Deactivated views with Restore |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **97 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics) |
+| Backend test suite | tested | `pytest`: **100 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics + 3 AI) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -173,12 +174,12 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Student analytics API | tested | `GET /analytics/me` — summary (tests, marks %, accuracy, counts, time), by subject/topic/difficulty/exam, ascending trend, repeated mistakes, strongest/weakest topic |
-| Student access control | tested | `/analytics/students/{id}` for owner or admin; other students get 404 |
-| Admin overview | tested | `GET /analytics/overview` — student/test/attempt/result totals, average marks/accuracy/time, per-exam accuracy, 10 recent results |
-| Deterministic aggregation | tested | Computed from `test_results` + answers; no LLM, no cached rollups, no migration |
-| Student dashboard UI | tested | Recharts line chart for marks/accuracy over time, subject/topic/difficulty bars, insights and summary cards |
-| Admin dashboard UI | tested | Live overview cards, per-exam accuracy chart, recent results table, manual **Refresh**, refetch on window focus and every 60s |
+| Student analytics API | completed | `GET /analytics/me` — summary (tests, marks %, accuracy, counts, time), by subject/topic/difficulty/exam, ascending trend, repeated mistakes, strongest/weakest topic |
+| Student access control | completed | `/analytics/students/{id}` for owner or admin; other students get 404 |
+| Admin overview | completed | `GET /analytics/overview` — student/test/attempt/result totals, average marks/accuracy/time, per-exam accuracy, 10 recent results |
+| Deterministic aggregation | completed | Computed from `test_results` + answers; no LLM, no cached rollups, no migration |
+| Student dashboard UI | completed | Recharts line chart for marks/accuracy over time, subject/topic/difficulty bars, insights and summary cards |
+| Admin dashboard UI | completed | Live overview cards, per-exam accuracy chart, recent results table, manual **Refresh**, refetch on window focus and every 60s |
 
 ### Phase 5 verification evidence
 - `cd backend && pytest -q` → **97 passed** (3 new analytics tests).
@@ -187,7 +188,39 @@
 - `npx tsc --noEmit` clean; `npm run lint` clean.
 - No migration: analytics reuse `test_results`, `test_attempts`, `student_answers`.
 
-## Phases 6–8
+## Phase 6 — AI Integration
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Provider-independent LLM layer | completed | `app/ai`: abstract provider, deterministic `mock` default, OpenAI-compatible hosted provider; selected with `AI_PROVIDER` |
+| RAG question generation | completed | Cosine retrieval over indexed `source_chunks`; prompt includes only retrieved excerpts; generated drafts cite the source/chunk |
+| Generation jobs | completed | Persistent jobs with `pending/running/completed/failed`, counts, errors, source filter and draft IDs; admin list/detail/re-run endpoints |
+| Validation and duplicate safety | completed | Every question validated with Pydantic; invalid items skipped; duplicates ≥0.9 skipped; only `draft`/`ai_generated` questions are created (never published) |
+| Celery/Redis support | completed | Optional `AI_ASYNC_JOBS=true` enqueues `ai.generate_questions`; synchronous execution remains the default for local/dev |
+| Rate limiting | completed | Per-process sliding window keyed by user and scope; HTTP 429 + `Retry-After`; Redis-backed limiting noted for multi-worker production |
+| AI assessment tutor | completed | `/ai/chat` combines authoritative analytics, recent conversation history and retrieved source excerpts; stores messages with citations |
+| Conversation privacy | completed | Conversations are scoped to the owner; other users receive 404; soft-delete supported |
+| Admin AI console | completed | `/admin/ai`: exam/subject/topic/source filters, count/difficulty/instructions, usage cards, latest drafts and recent jobs |
+| Student tutor UI | completed | `/ai-tutor`: conversation list, new chat, grounded replies and expandable source citations; linked from student navigation |
+
+### Phase 6 verification evidence
+- `cd backend && pytest -q` → **100 passed** (3 new AI tests: generation drafts/citations,
+  validation/access control, tutor persistence/citations/privacy).
+- Neon PostgreSQL migrated `b7e3f1a2c9d4 → c9a1d2e3f4b5` (3 new tables); live `/ai/usage`,
+  `/ai/generation-jobs` and `/ai/chat` return 200 with the mock provider.
+- `npx tsc --noEmit` clean; `npm run lint` clean; `/admin/ai` and `/ai-tutor` return 200.
+- Generation creates only drafts with `category=ai_generated`; publication remains an explicit
+  administrator action.
+
+### Known Phase 6 limitations
+- The default mock provider produces deterministic but deliberately simple questions; configure
+  a hosted provider for production-quality generation.
+- RAG uses hashed bag-of-words embeddings (64 dims) and scans up to 5,000 chunks per query;
+  pgvector/real embeddings are the intended production upgrade.
+- Rate limiting is per process; use Redis or an API gateway when running multiple workers.
+- Celery is optional and requires a running Redis broker/worker; the dev default is synchronous.
+
+## Phases 7–8
 All planned.
 
 ## Git
@@ -197,7 +230,8 @@ All planned.
 - Phase 2: `c446f99` + docs `85ce888` on `origin/assessiq-phase2`
 - Phase 3: `327d137` on `origin/assessiq-phase3`
 - Phase 4: `19df65d` + docs `74e7d95`; follow-ups `95e2aa9`, `340fe6f` on `origin/assessiq-phase4`
-- Phase 5: `c847dec` on `origin/assessiq-phase5`
+- Phase 5: `c847dec` + docs `c98f9af` on `origin/assessiq-phase5`
+- Phase 6: `9d58934` on `origin/assessiq-phase6`
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -227,4 +261,5 @@ All planned.
 2. ~~Phase 3~~ Done: `327d137` on `origin/assessiq-phase3`.
 3. ~~Phase 4~~ Done: `19df65d` on `origin/assessiq-phase4`.
 4. ~~Phase 5~~ Done: `c847dec` on `origin/assessiq-phase5`.
-5. Phase 6 (AI Integration): provider-independent LLM layer, RAG generation, validation and tutor.
+5. ~~Phase 6~~ Done: `9d58934` on `origin/assessiq-phase6`.
+6. Phase 7 (Gamification): badges, streaks, leaderboards and student progress rewards.

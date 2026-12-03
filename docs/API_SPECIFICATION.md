@@ -265,14 +265,31 @@ No new tables or migrations are required.
 
 ## 16. AI — `/api/v1/ai`
 
-| Method | Endpoint | Access |
-|--------|----------|--------|
-| POST | `/ai/generate-questions` | Trigger AI question generation job | Admin |
-| GET | `/ai/generation-jobs/{id}` | Job status/result | Admin |
-| POST | `/ai/chat` | AI assessment tutor message | Student |
-| GET | `/ai/conversations` | List conversations | Student (owner) |
-| GET | `/ai/conversations/{id}/messages` | List messages | Student (owner) |
-| GET | `/ai/usage` | Usage logs / rate limit status | Admin / self |
+The AI layer is provider-independent. `AI_PROVIDER=mock` (default) uses a deterministic
+offline provider; `AI_PROVIDER=openai_compatible` calls an OpenAI-style
+`/chat/completions` endpoint using `AI_PROVIDER_API_KEY`, `AI_PROVIDER_BASE_URL` and
+`AI_MODEL_DEFAULT`. Generation can run synchronously (default) or be enqueued through
+Celery/Redis with `AI_ASYNC_JOBS=true`.
+
+| Method | Endpoint | Description | Access |
+|--------|----------|-------------|--------|
+| POST | `/ai/generate-questions` | Create and run a RAG generation job | Admin / AI service |
+| GET | `/ai/generation-jobs` | List generation jobs | Admin / AI service |
+| GET | `/ai/generation-jobs/{id}` | Job status, generated drafts and citations | Admin / AI service |
+| POST | `/ai/generation-jobs/{id}/run` | Re-run a job | Admin / AI service |
+| GET | `/ai/usage` | Job/conversation/message counters | Admin / AI service |
+| POST | `/ai/chat` | Grounded tutor reply | Student (or admin) |
+| GET | `/ai/conversations` | List the caller's conversations | Student (owner) |
+| GET | `/ai/conversations/{id}` | Conversation with messages and citations | Student (owner) |
+| DELETE | `/ai/conversations/{id}` | Soft-delete a conversation | Student (owner) |
+
+Generation retrieves the top indexed `source_chunks` by cosine similarity, prompts the provider
+for structured JSON, validates every question with Pydantic, skips duplicates above `0.9`
+similarity, and creates **draft** questions only (`category=ai_generated`) linked to the source
+chunk used. Generated questions never enter tests until an administrator reviews and publishes
+them. The tutor combines the caller's computed analytics, recent conversation history and
+retrieved source excerpts, stores both messages, and returns source citations. AI endpoints are
+rate-limited per user by `AI_RATE_LIMIT_PER_MIN` (HTTP 429 with `Retry-After`).
 
 ## 17. Gamification — `/api/v1/gamification`
 
