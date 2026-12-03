@@ -252,12 +252,16 @@ exactly matches the key. Correct answers and explanations are never exposed befo
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
-| GET | `/analytics/dashboard` | Student dashboard aggregates | Student |
-| GET | `/analytics/topic-performance` | Topic-wise accuracy trend | Student |
-| GET | `/analytics/subject-performance` | Subject comparison | Student |
-| GET | `/analytics/history` | Historical test history | Student |
-| GET | `/analytics/time-efficiency` | Response time analysis | Student |
-| GET | `/analytics/reports` | System reports | Admin |
+| GET | `/analytics/me` | Personal aggregates, breakdowns and trend | Authenticated |
+| GET | `/analytics/students/{id}` | Same view for one student | Owner / Admin |
+| GET | `/analytics/overview` | Platform totals, averages, per-exam stats, recent results | Admin |
+
+Analytics are deterministic (no LLM) and computed on demand from `test_results` and the
+attempt's answers. Student responses include summary counts/marks/accuracy/time, `by_subject`,
+`by_topic`, `by_difficulty`, `by_exam`, an ascending `trend`, `repeated_mistakes`, and
+`strongest_topic`/`weakest_topic`. The admin overview adds student/test/attempt/result totals,
+average marks/accuracy/time, per-exam accuracy and the 10 most recent results with student names.
+No new tables or migrations are required.
 
 ## 16. AI — `/api/v1/ai`
 

@@ -2,90 +2,83 @@
 
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  apiFetchPage,
-  type SessionUser,
-  fetchCurrentUser,
-} from "@/lib/api";
-import { PageHeader, StatCard } from "@/components/admin/ui";
-import { ErrorAlert, Spinner } from "@/components/ui/badge";
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
+  ArrowRight,
   BookOpen,
   GraduationCap,
   ListTree,
+  RefreshCw,
   Users,
-  ArrowRight,
 } from "lucide-react";
+import { apiFetch, apiFetchPage, fetchCurrentUser, type SessionUser } from "@/lib/api";
+import type { AdminAnalytics } from "@/lib/analytics";
+import { PageHeader, StatCard, DataTable } from "@/components/admin/ui";
+import { ErrorAlert, Spinner } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-interface Exam {
-  id: string;
-  code: string;
-  name: string;
-  is_active: boolean;
-}
 interface Subject {
   id: string;
   code: string;
   name: string;
 }
-interface Topic {
-  id: string;
-  name: string;
-}
-interface UserRow {
-  id: string;
-  email: string;
-  is_active: boolean;
-}
 
 export default function AdminDashboardPage() {
   const [user, setUser] = useState<SessionUser | null>(null);
-  const [exams, setExams] = useState<Exam[]>([]);
-  const [users, setUsers] = useState<UserRow[]>([]);
-  const [topicCount, setTopicCount] = useState(0);
-  const [examTotal, setExamTotal] = useState(0);
+  const [overview, setOverview] = useState<AdminAnalytics | null>(null);
   const [subjectTotal, setSubjectTotal] = useState(0);
-  const [userTotal, setUserTotal] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const load = useCallback(async (showSpinner: boolean) => {
+    if (showSpinner) setLoading(true);
+    else setRefreshing(true);
+    try {
+      const [me, stats, subjectPage] = await Promise.all([
+        fetchCurrentUser(),
+        apiFetch<AdminAnalytics>("/api/v1/analytics/overview"),
+        apiFetchPage<Subject>("/api/v1/subjects?limit=100"),
+      ]);
+      setUser(me);
+      setOverview(stats);
+      setSubjectTotal(subjectPage.total);
+      setLastUpdated(new Date());
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load dashboard");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const me = await fetchCurrentUser();
-        setUser(me);
-        const [examPage, subjectPage, userPage] = await Promise.all([
-          apiFetchPage<Exam>("/api/v1/exams?limit=100"),
-          apiFetchPage<Subject>("/api/v1/subjects?limit=100"),
-          apiFetchPage<UserRow>("/api/v1/users?limit=100"),
-        ]);
-        setExams(examPage.items);
-        setExamTotal(examPage.total);
-        setSubjectTotal(subjectPage.total);
-        setUsers(userPage.items);
-        setUserTotal(userPage.total);
+    void load(true);
+  }, [load]);
 
-        let topics = 0;
-        for (const s of subjectPage.items) {
-          try {
-            const list = await apiFetchPage<Topic>(
-              `/api/v1/topics?subject_id=${s.id}&limit=100`
-            );
-            topics += list.total;
-          } catch {
-            /* skip subject without access */
-          }
-        }
-        setTopicCount(topics);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load dashboard");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  useEffect(() => {
+    function onFocus() {
+      void load(false);
+    }
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(onFocus, 60000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
+  }, [load]);
 
   if (loading) {
     return (
@@ -95,30 +88,130 @@ export default function AdminDashboardPage() {
     );
   }
 
-  const activeExams = exams.filter((e) => e.is_active).length;
-  const activeUsers = users.filter((u) => u.is_active).length;
+  const examData = (overview?.by_exam || []).map((item) => ({
+    name: item.name,
+    accuracy: item.accuracy,
+    results: item.results,
+  }));
 
   return (
     <div>
       <PageHeader
         title="Admin dashboard"
-        description={`Welcome back, ${user?.display_alias || user?.email || "admin"}. Manage examinations, content, and users.`}
+        description={`Welcome back, ${user?.display_alias || user?.email || "admin"}. Live performance across the platform.`}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void load(false)}
+            disabled={refreshing}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </Button>
+        }
       />
       <ErrorAlert message={error} />
+      {lastUpdated && (
+        <p className="mb-4 text-xs text-muted-foreground">
+          Updated {lastUpdated.toLocaleTimeString()} · refreshes on focus and
+          every 60s
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Students" value={overview?.students ?? 0} />
+        <StatCard label="Tests" value={overview?.tests ?? 0} />
         <StatCard
-          label="Exams"
-          value={examTotal}
-          hint={`${activeExams} active on this page`}
+          label="Attempts"
+          value={overview?.attempts ?? 0}
+          hint={`${overview?.results ?? 0} completed`}
         />
         <StatCard label="Subjects" value={subjectTotal} />
-        <StatCard label="Topics" value={topicCount} />
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Users"
-          value={userTotal}
-          hint={`${activeUsers} active on this page`}
+          label="Average score"
+          value={`${overview?.average_marks_percentage ?? 0}%`}
         />
+        <StatCard
+          label="Average accuracy"
+          value={`${overview?.average_accuracy ?? 0}%`}
+        />
+        <StatCard
+          label="Average time / test"
+          value={`${overview?.average_time_seconds ?? 0}s`}
+        />
+        <StatCard label="Results" value={overview?.results ?? 0} />
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border bg-card p-5 shadow-sm">
+          <h2 className="mb-1 font-semibold">Accuracy by exam</h2>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Average accuracy across completed attempts.
+          </p>
+          {examData.length === 0 ? (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              No completed attempts yet.
+            </p>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={examData} margin={{ left: -20, right: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                  <XAxis dataKey="name" fontSize={12} />
+                  <YAxis domain={[0, 100]} fontSize={12} unit="%" />
+                  <Tooltip />
+                  <Bar dataKey="accuracy" name="Accuracy" fill="#2563eb" unit="%" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-semibold">Recent results</h2>
+            <Link
+              href="/results"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              View all
+            </Link>
+          </div>
+          {overview && overview.recent_results.length > 0 ? (
+            <DataTable headers={["Student", "Test", "Score", "Accuracy"]}>
+              {overview.recent_results.map((item) => (
+                <tr key={item.result_id} className="hover:bg-muted/40">
+                  <td className="px-4 py-3">
+                    <p className="font-medium">{item.student_name || "—"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.exam_name || "—"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {item.test_title}
+                  </td>
+                  <td className="px-4 py-3">
+                    {item.marks_obtained} / {item.total_marks}
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      ({item.marks_percentage}%)
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">{item.accuracy}%</td>
+                </tr>
+              ))}
+            </DataTable>
+          ) : (
+            <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+              No results yet.
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

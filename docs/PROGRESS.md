@@ -7,7 +7,8 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phases 1–4 are **`completed`**: implemented, tested, documented, committed and pushed.
+> Phases 1–4 are **`completed`** (committed and pushed). Phase 5 is implemented and tested,
+> pending commit/push.
 > Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
 > implementation with no merge base), each phase is pushed as its own branch:
 > `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`) and
@@ -34,7 +35,7 @@
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Deactivated exam/subject listings | tested | `GET /exams|/subjects?state=deactivated` (admin only) + `POST /{id}/restore`; subjects restore their cascaded topics; `/admin/exams` and `/admin/subjects` have Active/Deactivated views with Restore |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **94 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated) |
+| Backend test suite | tested | `pytest`: **97 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -165,11 +166,29 @@
   API-only (`question_version_ids`).
 - `student_answers.selected_option_ids` is JSON text (portable to Postgres JSONB later);
   `DATABASE_DESIGN.md` still shows a single `option_id` column.
-- Result analytics are computed on demand from the attempt (no cached `topic_performance`
-  rollups yet; those arrive with Phase 5).
+- Result analytics are computed on demand from the attempt; Phase 5 adds cross-attempt
+  aggregates, still without cached rollup tables.
 - Auto-submit happens lazily on the next request or client tick; there is no background worker.
 
-## Phases 5–8
+## Phase 5 — Analytics
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Student analytics API | tested | `GET /analytics/me` — summary (tests, marks %, accuracy, counts, time), by subject/topic/difficulty/exam, ascending trend, repeated mistakes, strongest/weakest topic |
+| Student access control | tested | `/analytics/students/{id}` for owner or admin; other students get 404 |
+| Admin overview | tested | `GET /analytics/overview` — student/test/attempt/result totals, average marks/accuracy/time, per-exam accuracy, 10 recent results |
+| Deterministic aggregation | tested | Computed from `test_results` + answers; no LLM, no cached rollups, no migration |
+| Student dashboard UI | tested | Recharts line chart for marks/accuracy over time, subject/topic/difficulty bars, insights and summary cards |
+| Admin dashboard UI | tested | Live overview cards, per-exam accuracy chart, recent results table, manual **Refresh**, refetch on window focus and every 60s |
+
+### Phase 5 verification evidence
+- `cd backend && pytest -q` → **97 passed** (3 new analytics tests).
+- Live: `/analytics/me` 200, `/analytics/overview` 200 for admin, 403 for student;
+  `/dashboard` and `/admin` return 200.
+- `npx tsc --noEmit` clean; `npm run lint` clean.
+- No migration: analytics reuse `test_results`, `test_attempts`, `student_answers`.
+
+## Phases 6–8
 All planned.
 
 ## Git
@@ -207,5 +226,4 @@ All planned.
 1. ~~Phase 2~~ Done: `c446f99` on `origin/assessiq-phase2`.
 2. ~~Phase 3~~ Done: `327d137` on `origin/assessiq-phase3`.
 3. ~~Phase 4~~ Done: `19df65d` on `origin/assessiq-phase4`.
-4. Phase 5 (Analytics): student dashboard aggregates, topic/subject/difficulty performance,
-   historical trends and Recharts visualisations.
+4. Phase 5 (Analytics): implemented and tested; awaiting commit/push as `assessiq-phase5`.
