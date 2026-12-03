@@ -7,8 +7,7 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phases 1–4 are **`completed`** (committed and pushed). Phase 5 is implemented and tested,
-> pending commit/push.
+> Phases 1–5 are **`completed`**: implemented, tested, documented, committed and pushed.
 > Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
 > implementation with no merge base), each phase is pushed as its own branch:
 > `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`) and
@@ -197,7 +196,8 @@ All planned.
 - Phase 1 commit: `f9fa9cd`; docs commit: `e848968`
 - Phase 2: `c446f99` + docs `85ce888` on `origin/assessiq-phase2`
 - Phase 3: `327d137` on `origin/assessiq-phase3`
-- Phase 4: `19df65d` on `origin/assessiq-phase4`
+- Phase 4: `19df65d` + docs `74e7d95`; follow-ups `95e2aa9`, `340fe6f` on `origin/assessiq-phase4`
+- Phase 5: `c847dec` on `origin/assessiq-phase5`
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -226,4 +226,5 @@ All planned.
 1. ~~Phase 2~~ Done: `c446f99` on `origin/assessiq-phase2`.
 2. ~~Phase 3~~ Done: `327d137` on `origin/assessiq-phase3`.
 3. ~~Phase 4~~ Done: `19df65d` on `origin/assessiq-phase4`.
-4. Phase 5 (Analytics): implemented and tested; awaiting commit/push as `assessiq-phase5`.
+4. ~~Phase 5~~ Done: `c847dec` on `origin/assessiq-phase5`.
+5. Phase 6 (AI Integration): provider-independent LLM layer, RAG generation, validation and tutor.
