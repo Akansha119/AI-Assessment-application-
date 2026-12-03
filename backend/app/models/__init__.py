@@ -24,6 +24,11 @@ from app.models.question import (  # noqa: F401
     QuestionReview,
     QuestionEmbedding,
 )
+from app.models.ai import (  # noqa: F401
+    AIQuestionGenerationJob,
+    AIConversation,
+    AIMessage,
+)
 from app.models.assessment import (  # noqa: F401
     Test,
     TestQuestion,

@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    ai,
     analytics,
     attempts,
     auth,
@@ -48,3 +49,4 @@ api_router.include_router(tests.router, prefix="/tests", tags=["tests"])
 api_router.include_router(attempts.router, prefix="/attempts", tags=["attempts"])
 api_router.include_router(results.router, prefix="/results", tags=["results"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
+api_router.include_router(ai.router, prefix="/ai", tags=["ai"])

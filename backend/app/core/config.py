@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     ai_temperature: float = Field(default=0.3, alias="AI_TEMPERATURE")
     ai_max_tokens: int = Field(default=2000, alias="AI_MAX_TOKENS")
     ai_rate_limit_per_min: int = Field(default=20, alias="AI_RATE_LIMIT_PER_MIN")
+    ai_async_jobs: bool = Field(default=False, alias="AI_ASYNC_JOBS")
 
     # CORS
     cors_origins: List[str] = Field(
