@@ -20,6 +20,7 @@ from app.repositories.assessment_repository import (
     ResultRepository,
     TestRepository,
 )
+from app.core.logging import get_logger
 from app.repositories.exam_repository import ExamRepository
 from app.repositories.subject_repository import SubjectRepository
 from app.repositories.topic_repository import TopicRepository
@@ -41,6 +42,9 @@ from app.schemas.assessment import (
     TestQuestionStaffOut,
     TestUpdate,
 )
+
+
+logger = get_logger("assessiq.assessment")
 
 
 def _utcnow() -> datetime:
@@ -458,6 +462,13 @@ class AssessmentService:
         result = self._compute_result(attempt)
         self.db.add(result)
         self.db.commit()
+        try:
+            from app.services.gamification_service import GamificationService
+
+            GamificationService(self.db).record_result(result)
+        except Exception as exc:  # never fail a submission because of gamification
+            self.db.rollback()
+            logger.warning("gamification_award_failed", error=str(exc))
         return result
 
     def _ensure_live(self, attempt: TestAttempt) -> None:

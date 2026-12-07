@@ -11,6 +11,7 @@ import {
   Users,
   FileQuestion,
   Sparkles,
+  Trophy,
   ClipboardCheck,
   ClipboardList,
   Library,
@@ -32,6 +33,7 @@ const NAV = [
   { href: "/admin/tests", label: "Tests", icon: ClipboardList },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/ai", label: "AI generation", icon: Sparkles },
+  { href: "/admin/gamification", label: "Gamification", icon: Trophy },
 ] as const;
 
 export function AdminShell({

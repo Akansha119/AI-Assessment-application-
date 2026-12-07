@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     exam_patterns,
     exam_subjects,
     exams,
+    gamification,
     question_reviews,
     questions,
     results,
@@ -50,3 +51,6 @@ api_router.include_router(attempts.router, prefix="/attempts", tags=["attempts"]
 api_router.include_router(results.router, prefix="/results", tags=["results"])
 api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
 api_router.include_router(ai.router, prefix="/ai", tags=["ai"])
+api_router.include_router(
+    gamification.router, prefix="/gamification", tags=["gamification"]
+)

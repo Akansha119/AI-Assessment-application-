@@ -29,6 +29,11 @@ from app.models.ai import (  # noqa: F401
     AIConversation,
     AIMessage,
 )
+from app.models.gamification import (  # noqa: F401
+    Badge,
+    BadgeAward,
+    Streak,
+)
 from app.models.assessment import (  # noqa: F401
     Test,
     TestQuestion,

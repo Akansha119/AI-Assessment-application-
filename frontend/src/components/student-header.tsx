@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Bot, FileText, LayoutDashboard, LogOut } from "lucide-react";
+import { BarChart3, Bot, FileText, LayoutDashboard, LogOut, Trophy } from "lucide-react";
 import { apiFetch, removeAccessToken, type SessionUser } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ const NAV = [
   { href: "/tests", label: "Tests", icon: FileText },
   { href: "/results", label: "Results", icon: BarChart3 },
   { href: "/ai-tutor", label: "AI Tutor", icon: Bot },
+  { href: "/achievements", label: "Achievements", icon: Trophy },
 ] as const;
 
 export function StudentHeader() {
