@@ -7,12 +7,12 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phases 1–6 are **`completed`**: implemented, tested, documented, committed and pushed.
+> Phases 1–7 are **`completed`**: implemented, tested, documented, committed and pushed.
 > Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
 > implementation with no merge base), each phase is pushed as its own branch:
 > `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`),
-> `origin/assessiq-phase4` (`19df65d`), `origin/assessiq-phase5` (`c98f9af`) and
-> `origin/assessiq-phase6` (Phase 6 feature commit `9d58934`).
+> `origin/assessiq-phase4` (`19df65d`), `origin/assessiq-phase5` (`c98f9af`), `origin/assessiq-phase6` (`d5f8bc3`) and
+> `origin/assessiq-phase7` (Phase 7 feature commit `94d6d81`).
 
 ## Phase 1 — Foundation
 
@@ -29,13 +29,13 @@
 | Next.js frontend init | completed | App Router, TS strict, Tailwind, shadcn-style UI, auth pages |
 | FastAPI backend init | completed | api/core/models/schemas/repositories/services + empty ai/analytics/tasks |
 | requirements.txt (pinned) | completed | backend/requirements.txt |
-| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Full chain verified on a fresh SQLite DB and on Neon PostgreSQL (`assessiq_linux`), both at head `c9a1d2e3f4b5`; `alembic check` clean on both. Dev DB is Neon Postgres; SQLite remains the test/offline fallback. `8c1d5b7e2f90` now uses `FALSE` instead of `0` for the boolean dedupe so it is portable |
+| PostgreSQL + SQLAlchemy 2.0 + Alembic | tested | Full chain verified on a fresh SQLite DB and on Neon PostgreSQL (`assessiq_linux`), both at head `d1b2c3e4f5a6`; `alembic check` clean on both. Dev DB is Neon Postgres; SQLite remains the test/offline fallback. `8c1d5b7e2f90` now uses `FALSE` instead of `0` for the boolean dedupe so it is portable |
 | Identity models (users, roles, user_roles, user_exams) | tested | |
 | Admin user management | tested | `POST/PATCH /users` create, edit and reset passwords; `/admin/users` search (`q`), role/status filters, role checkboxes and custom-role creation; role assign/remove endpoints; duplicate email → 409; system/assigned role deletion → 409 |
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Deactivated exam/subject listings | tested | `GET /exams|/subjects?state=deactivated` (admin only) + `POST /{id}/restore`; subjects restore their cascaded topics; `/admin/exams` and `/admin/subjects` have Active/Deactivated views with Restore |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **100 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics + 3 AI) |
+| Backend test suite | tested | `pytest`: **103 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics + 3 AI + 3 gamification) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -220,7 +220,37 @@
 - Rate limiting is per process; use Redis or an API gateway when running multiple workers.
 - Celery is optional and requires a running Redis broker/worker; the dev default is synchronous.
 
-## Phases 7–8
+## Phase 7 — Gamification
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Badge catalogue and awards | completed | 10 seeded rules plus admin-created custom badges; one-time awards with source result and timestamps; earned/available state per student |
+| Badge criteria engine | completed | Completion, overall accuracy (with minimum tests), perfect score, improvement between tests, consecutive-day streaks and distinct practice days |
+| Streaks | completed | Current/longest streak and total practice days rebuilt from distinct result dates; current streak expires after a missed day |
+| Automatic awarding | completed | Result submission updates streaks and awards newly eligible badges without changing scoring; failures are logged and never block submission |
+| Leaderboards | completed | Live overall/accuracy/improvement/consistency boards, filterable by exam; display aliases only, no emails |
+| Admin rule management | completed | `/admin/gamification`: create/edit/retire badges, adjust thresholds/min-tests/active state, recompute all students |
+| Student achievements UI | completed | `/achievements`: streak cards, earned/available badge grid and filterable leaderboards; linked from student navigation |
+| Privacy | completed | Leaderboards expose display aliases; conversation and result ownership rules unchanged |
+
+### Phase 7 verification evidence
+- `cd backend && pytest -q` → **103 passed** (3 new gamification tests: first awards/streak,
+  improvement/accuracy/recompute, leaderboard ordering/privacy and admin badge rules).
+- Neon PostgreSQL migrated `c9a1d2e3f4b5 → d1b2c3e4f5a6` (badges, badge_awards, streaks);
+  live `/gamification/{streaks,summary,badges,leaderboards}` and admin `/recompute` return 200.
+- `npx tsc --noEmit` clean; `npm run lint` clean; `/achievements` and `/admin/gamification`
+  return 200.
+- Leaderboards are computed from stored results; gamification does not alter marks or accuracy.
+
+### Known Phase 7 limitations
+- Leaderboards are computed on demand and scan up to 5,000 results per request; a snapshot/cache
+  table is the intended scale-up.
+- Streak days use the result submission date in UTC; timezone-local day boundaries are not
+  configurable yet.
+- Badge awards are one-time; repeatable tiered awards would need a separate award key.
+- Email notifications for new badges are not implemented.
+
+## Phase 8
 All planned.
 
 ## Git
@@ -231,7 +261,8 @@ All planned.
 - Phase 3: `327d137` on `origin/assessiq-phase3`
 - Phase 4: `19df65d` + docs `74e7d95`; follow-ups `95e2aa9`, `340fe6f` on `origin/assessiq-phase4`
 - Phase 5: `c847dec` + docs `c98f9af` on `origin/assessiq-phase5`
-- Phase 6: `9d58934` on `origin/assessiq-phase6`
+- Phase 6: `9d58934` + docs `d5f8bc3` on `origin/assessiq-phase6`
+- Phase 7: `94d6d81` on `origin/assessiq-phase7`
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -262,4 +293,5 @@ All planned.
 3. ~~Phase 4~~ Done: `19df65d` on `origin/assessiq-phase4`.
 4. ~~Phase 5~~ Done: `c847dec` on `origin/assessiq-phase5`.
 5. ~~Phase 6~~ Done: `9d58934` on `origin/assessiq-phase6`.
-6. Phase 7 (Gamification): badges, streaks, leaderboards and student progress rewards.
+6. ~~Phase 7~~ Done: `94d6d81` on `origin/assessiq-phase7`.
+7. Phase 8 (Quality & Deployment): Playwright E2E, security/performance checks, Docker production config and deployment docs.

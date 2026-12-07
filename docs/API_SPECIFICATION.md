@@ -293,13 +293,28 @@ rate-limited per user by `AI_RATE_LIMIT_PER_MIN` (HTTP 429 with `Retry-After`).
 
 ## 17. Gamification — `/api/v1/gamification`
 
-| Method | Endpoint | Access |
-|--------|----------|--------|
-| GET | `/gamification/badges` | List badges |
-| GET | `/gamification/badges/awarded` | My awarded badges | Student |
-| GET | `/gamification/streaks` | My streak | Student |
-| GET | `/gamification/leaderboards` | Leaderboards (by exam/category) |
-| GET | `/gamification/leaderboards/{id}` | Leaderboard detail |
+Gamification is deterministic and derived from stored results; it never changes scoring or
+correctness. Badges are one-time awards, streaks are computed from distinct practice dates, and
+leaderboards expose display aliases only.
+
+| Method | Endpoint | Description | Access |
+|--------|----------|-------------|--------|
+| GET | `/gamification/badges` | Active badges with the caller's awarded status | Authenticated |
+| GET | `/gamification/badges/awarded` | Caller's earned badges | Authenticated |
+| POST | `/gamification/badges` | Create a custom badge rule | Admin |
+| PATCH | `/gamification/badges/{id}` | Edit threshold/min-tests/active state | Admin |
+| DELETE | `/gamification/badges/{id}` | Retire a custom badge | Admin |
+| GET | `/gamification/streaks` | Caller's current/longest streak and practice days | Authenticated |
+| GET | `/gamification/summary` | Streak + earned badges + badge catalogue | Authenticated |
+| GET | `/gamification/leaderboards` | Live leaderboard by `exam_id` and `category` (`overall`, `accuracy`, `improvement`, `consistency`) | Authenticated |
+| POST | `/gamification/recompute` | Rebuild streaks/awards from stored results | Admin |
+
+Default badge rules cover completion milestones (`1/5/10` tests), accuracy (`70%/85%` with
+minimum test counts), a perfect score, a 10-point improvement between tests, 3/7-day streaks and
+10 distinct practice days. Submitting a result updates the streak and awards any newly eligible
+badges. Administrators can add custom rules, adjust thresholds, disable badges, or recompute all
+students. Leaderboards are computed on demand from `test_results` (no cached snapshot table) and
+never expose email addresses.
 
 ## 18. Admin — `/api/v1/admin`
 
