@@ -7,12 +7,12 @@
 - `tested` — implemented and verified by automated tests / manual API checks
 - `completed` — implemented + tested + documented + committed + pushed
 
-> Phases 1–7 are **`completed`**: implemented, tested, documented, committed and pushed.
+> Phases 1–8 are **`completed`**: implemented, tested, documented, committed and pushed.
 > Because the remote `develop` branch contains an unrelated history (a separate Phase 1+2
 > implementation with no merge base), each phase is pushed as its own branch:
 > `origin/assessiq-phase2` (`c446f99`), `origin/assessiq-phase3` (`327d137`),
 > `origin/assessiq-phase4` (`19df65d`), `origin/assessiq-phase5` (`c98f9af`), `origin/assessiq-phase6` (`d5f8bc3`) and
-> `origin/assessiq-phase7` (Phase 7 feature commit `94d6d81`).
+> `origin/assessiq-phase7` (`94d6d81`) and `origin/assessiq-phase8` (Phase 8 feature commit `c7f17db`).
 
 ## Phase 1 — Foundation
 
@@ -35,7 +35,7 @@
 | Examination models (exams, patterns, subjects, exam_subjects, topics, syllabus_versions) | tested | |
 | Deactivated exam/subject listings | tested | `GET /exams|/subjects?state=deactivated` (admin only) + `POST /{id}/restore`; subjects restore their cascaded topics; `/admin/exams` and `/admin/subjects` have Active/Deactivated views with Restore |
 | Authentication (JWT access + refresh, Argon2) + RBAC | tested | |
-| Backend test suite | tested | `pytest`: **103 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics + 3 AI + 3 gamification) |
+| Backend test suite | tested | `pytest`: **105 passed** (13 Phase 1 + 25 Phase 2 + 9 regression + 5 pagination + 22 Phase 3 + 7 Phase 4 + 2 sessions + 3 user admin + 5 user management + 3 deactivated + 3 analytics + 3 AI + 3 gamification + 2 health/security) |
 | Lint/typecheck | tested | `tsc --noEmit` clean; `next lint` clean |
 
 ## Phase 2 — Examination Management
@@ -250,8 +250,40 @@
 - Badge awards are one-time; repeatable tiered awards would need a separate award key.
 - Email notifications for new badges are not implemented.
 
-## Phase 8
-All planned.
+## Phase 8 — Quality & Deployment
+
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Production backend image | completed | Multi-stage Dockerfile, runtime-only libs, non-root `appuser`, healthcheck, pinned startup command |
+| Production frontend image | completed | Multi-stage Node 20 build using Next.js `standalone` output, non-root `nextjs`, healthcheck |
+| Production compose stack | completed | `docker-compose.prod.yml`: PostgreSQL + pgvector, Redis, backend, optional Celery worker, frontend, nginx reverse proxy; restart policies and healthchecks |
+| nginx reverse proxy | completed | `/api/`, `/docs`, `/openapi.json` and health routes to backend; everything else to frontend; forwarded headers and 25 MB upload limit |
+| System health endpoints | completed | Public `GET /health` (liveness) and `GET /health/ready` (database round-trip, 503 when not ready) |
+| Security headers | completed | API and Next.js send nosniff/frame/referrer/permissions headers; HSTS when `APP_ENV=production`; `X-Powered-By` disabled |
+| Dependency security | completed | Upgraded Next.js 14.2.15 → 16.5.1 and ESLint 9; `npm audit` and `npm audit --omit=dev` both report 0 vulnerabilities |
+| Playwright E2E | completed | 6 Chromium tests: admin/student login, achievements/badges, grounded AI tutor, admin AI and gamification consoles |
+| CI pipeline | completed | GitHub Actions: backend pytest (SQLite), frontend lint/typecheck/build, backend+frontend Docker image builds |
+| Dependency automation | completed | Dependabot for pip, npm, Docker and GitHub Actions |
+| Performance smoke test | completed | `scripts/benchmark_api.py` logs in once and measures concurrent read latency/throughput/error rate |
+| Deployment and security docs | completed | `docs/DEPLOYMENT.md` (TLS, migrations, backups, health, E2E, rollback) and `docs/SECURITY.md` (controls and gaps) |
+
+### Phase 8 verification evidence
+- Backend: `rm -f /tmp/assessiq_pytest.db && .venv/bin/python -m pytest -q` → **105 passed**
+  (2 new health/security-header tests).
+- Frontend: `npx tsc --noEmit` clean; `npm run lint` 0 errors (1 pre-existing navigation warning);
+  production `next build` succeeds with all 22 app routes.
+- Playwright: **6 passed** against the live dev servers and seeded users.
+- `npm audit` and `npm audit --omit=dev` → **0 vulnerabilities**.
+- Benchmark (100 requests, concurrency 10, remote Neon): 0 errors, 3.6 req/s, p95 4.7 s;
+  `/health` is ~9 ms, so latency is dominated by the remote database round-trips.
+- Docker images/compose could not be executed in this WSL environment (Docker unavailable);
+  compose/YAML files parse cleanly and CI builds both images.
+
+### Known Phase 8 limitations
+- Playwright needs seeded users and Chromium system libraries; CI keeps E2E as a staging/manual job.
+- Rate limiting remains per process; no WAF, CSP or global gateway limit is included.
+- Production Docker images were validated by CI configuration but not run locally (no Docker in WSL).
+- React 18 is still used; Next.js 16 warns that React 18 support will be removed in Next.js 17.
 
 ## Git
 - Branch: `develop`
@@ -263,6 +295,7 @@ All planned.
 - Phase 5: `c847dec` + docs `c98f9af` on `origin/assessiq-phase5`
 - Phase 6: `9d58934` + docs `d5f8bc3` on `origin/assessiq-phase6`
 - Phase 7: `94d6d81` on `origin/assessiq-phase7`
+- Phase 8: `c7f17db` on `origin/assessiq-phase8`
 
 ## Environment notes
 - Working copy: `/home/tarun/assessiq` (WSL). Node 20 via nvm (source `~/.nvm/nvm.sh`).
@@ -294,4 +327,4 @@ All planned.
 4. ~~Phase 5~~ Done: `c847dec` on `origin/assessiq-phase5`.
 5. ~~Phase 6~~ Done: `9d58934` on `origin/assessiq-phase6`.
 6. ~~Phase 7~~ Done: `94d6d81` on `origin/assessiq-phase7`.
-7. Phase 8 (Quality & Deployment): Playwright E2E, security/performance checks, Docker production config and deployment docs.
+7. ~~Phase 8~~ Done: Playwright E2E, security/performance checks, production Docker/nginx config, CI and deployment docs.
