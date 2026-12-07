@@ -1,13 +1,15 @@
 """FastAPI application factory."""
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.api.v1 import api_router
 from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
-from app.core.database import Base, engine
+from app.core.database import Base, engine, get_db
 from app.models import *  # noqa: F401  ensure models registered for metadata
 from app.permissions import ROLE_ADMIN, ROLE_AI_SERVICE, ROLE_REVIEWER, ROLE_STUDENT
 
@@ -69,6 +71,40 @@ def create_app() -> FastAPI:
             status_code=500,
             content={"detail": "A database error occurred"},
         )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        if settings.app_env == "production":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
+
+    @app.get("/health", tags=["system"])
+    def health():
+        return {
+            "status": "ok",
+            "app": settings.app_name,
+            "env": settings.app_env,
+            "version": "0.1.0",
+        }
+
+    @app.get("/health/ready", tags=["system"])
+    def readiness(db: Session = Depends(get_db)):
+        try:
+            db.execute(text("SELECT 1"))
+        except SQLAlchemyError:
+            return JSONResponse(
+                status_code=503, content={"status": "not_ready"}
+            )
+        return {"status": "ready"}
 
     app.include_router(api_router, prefix="/api/v1")
 

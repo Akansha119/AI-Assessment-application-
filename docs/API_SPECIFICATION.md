@@ -316,7 +316,17 @@ badges. Administrators can add custom rules, adjust thresholds, disable badges, 
 students. Leaderboards are computed on demand from `test_results` (no cached snapshot table) and
 never expose email addresses.
 
-## 18. Admin — `/api/v1/admin`
+## 18. System health
+
+| Method | Endpoint | Description | Access |
+|--------|----------|-------------|--------|
+| GET | `/health` | Liveness check with app name, environment and version | Public |
+| GET | `/health/ready` | Readiness check including a database round-trip; 503 when not ready | Public |
+
+Both responses include the security headers described in `docs/SECURITY.md`. `/health/ready`
+is intended for container/orchestrator probes.
+
+## 19. Admin — `/api/v1/admin`
 
 | Method | Endpoint | Access |
 |--------|----------|--------|
@@ -326,7 +336,7 @@ never expose email addresses.
 | GET | `/admin/settings` | System settings | Admin |
 | PATCH | `/admin/settings` | Update settings | Admin |
 
-## 19. Error Response
+## 20. Error Response
 
 Current implementation uses FastAPI's default error shape:
 

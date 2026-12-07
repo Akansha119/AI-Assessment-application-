@@ -45,7 +45,6 @@ export default function LoginPage() {
       } catch {
         router.push("/dashboard");
       }
-      router.refresh();
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "Login failed");

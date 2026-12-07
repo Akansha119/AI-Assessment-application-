@@ -79,3 +79,10 @@ backend/storage/
 # SQLite WAL sidecar files
 *.db-shm
 *.db-wal
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+
+# Next.js generated agent notes
+frontend/AGENTS.md

@@ -27,7 +27,7 @@ assessiq/
 
 **AI/Data:** Provider-independent LLM service layer, structured JSON outputs, RAG, pgvector, Pandas/NumPy, Celery + Redis.
 
-**Testing:** Pytest, HTTPX, Playwright, TypeScript type checking, ESLint.
+**Testing:** Pytest, HTTPX, Playwright, TypeScript type checking, ESLint, npm/pip dependency audits.
 
 ## Getting Started
 
@@ -63,10 +63,44 @@ npm run dev
 
 App: http://localhost:3000
 
-### Docker Compose
+### Docker Compose (development)
 ```bash
 docker compose up --build
 ```
+
+### Production containers
+```bash
+cp .env.example .env        # set strong secrets and PUBLIC_BASE_URL
+docker compose -f docker-compose.prod.yml up -d --build
+```
+Production stack: nginx, Next.js standalone frontend, FastAPI backend, PostgreSQL + pgvector,
+Redis and an optional Celery worker. See `docs/DEPLOYMENT.md` for TLS, migrations, backups,
+health checks and rollback.
+
+## Testing and quality
+
+```bash
+# backend (SQLite test DB)
+cd backend
+rm -f /tmp/assessiq_pytest.db
+.venv/bin/python -m pytest
+
+# frontend
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm run build
+
+# Playwright end-to-end (servers + seeded users required)
+npx playwright install --with-deps chromium
+npm run test:e2e
+
+# API concurrency smoke test
+cd backend && .venv/bin/python ../scripts/benchmark_api.py --requests 200 --concurrency 20
+```
+
+CI runs backend tests, frontend lint/typecheck/build and both Docker image builds
+(`.github/workflows/ci.yml`). Security notes and hardening gaps are in `docs/SECURITY.md`.
 
 ## Concurrency and multi-user sessions
 
@@ -96,6 +130,8 @@ See `.env.example` for required variables. Never commit `.env` files or secrets.
 - `docs/API_SPECIFICATION.md` — REST API reference
 - `docs/IMPLEMENTATION_ROADMAP.md` — phased delivery plan
 - `docs/PROGRESS.md` — development status tracker
+- `docs/DEPLOYMENT.md` — production deployment, E2E and performance checks
+- `docs/SECURITY.md` — security controls and hardening checklist
 
 ## GitHub Workflow
 
